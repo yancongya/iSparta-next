@@ -23,10 +23,12 @@
             :key="f"
             type="button"
             class="log__chip"
-            :class="{ 'is-on': filter === f }"
+            :class="['is-' + f, { 'is-on': filter === f }]"
+            :title="$t(levelKey(f))"
             @click="filter = f"
           >
-            {{ $t(levelKey(f)) }}
+            <is-icon :name="levelIcon(f)" size="xs" class="log__chip-ico" />
+            <span class="log__chip-label">{{ $t(levelKey(f)) }}</span>
             <span v-if="f !== 'all' && counts[f]" class="log__chip-n mono">{{ counts[f] }}</span>
           </button>
         </div>
@@ -186,6 +188,9 @@ export default {
       })
     },
     // 本仓库字典是扁平键，vue-i18n 会把「logLevel.all」当路径解析，故显式映射
+    levelIcon (f) {
+      return { all: 'list', info: 'info', ok: 'check', warn: 'alert', error: 'x-circle' }[f] || 'info'
+    },
     levelKey (f) {
       return { all: 'logLvAll', info: 'logLvInfo', ok: 'logLvOk', warn: 'logLvWarn', error: 'logLvError' }[f] || 'logLvAll'
     },

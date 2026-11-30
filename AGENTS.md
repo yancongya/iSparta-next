@@ -386,3 +386,10 @@ CEP 的 6 条合成任务虽共用同一 `tip.js`，却无法确认 CEP 下合�
 
 - **双语 Release 文案**：`.github/release-notes/vX.Y.Z.md` 末尾需附带 `<!-- RELEASE_EN_START -->...<!-- RELEASE_EN_END -->` 英文段，`scripts/bake-release-notes.js` 会同步烘焙 `RELEASE_NOTES_EN`，供 App 内更新弹窗与落地页自动识别当前语言。
 - **Windows 便携双包**：`release.yml` 同时产出 NSIS 安装版、免安装便携 zip（`win-portable-x64.zip`）与单文件便携版（`win-portable-x64.exe`），下载表格使用双语表头并附带真实下载链接。
+
+
+### CEP 真机调试与覆盖验证经验（v3.10.4+）
+
+- **禁用 DevTools 刷新**：在 AE CEP 面板里刷新必须 **关闭面板再重新打开**，不能点 DevTools 刷新按钮或按 `Ctrl+R`，否则会丢失 AE 注入的 Node.js 上下文并报 `require is not defined`。
+- **确认 AE 实际加载路径**：覆盖本地 `targets/cep/ui/` 进行真机验证前，先看日志面板首行 `log ready` 路径，确认 AE 加载的是 `AppData\Roaming\Adobe\CEP\extensions\...` 还是 `Program Files (x86)\...`。
+- **控制台日志合并**：`targets/cep/.debug`（端口 `8089`）随包打包；`src/cep/main.js` 已拦截 `console.error`/`warn`、`window.onerror` 与 `unhandledrejection` 转发至 `appLog` 日志面板。

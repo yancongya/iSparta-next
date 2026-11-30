@@ -1876,17 +1876,30 @@ body.is-scroll-locked {
   box-sizing: border-box;
 }
 
-@media (max-width: 520px) {
-  .log__debug-label {
+.log__chip-ico {
+  display: none;
+}
+
+.log__chip.is-info .log__chip-ico { color: var(--is-cool, #38bdf8); }
+.log__chip.is-ok .log__chip-ico { color: var(--is-ok, #34d399); }
+.log__chip.is-warn .log__chip-ico { color: var(--is-warn, #f59e0b); }
+.log__chip.is-error .log__chip-ico { color: var(--is-bad, #ef4444); }
+
+@media (max-width: 420px) {
+  .log__debug-label,
+  .log__chip-label,
+  .log__chip-n {
     display: none;
+  }
+  .log__chip-ico {
+    display: inline-flex;
   }
 }
 
 .log__bar {
-  flex-wrap: wrap;
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 8px;
   flex: none;
   padding: 0 0 10px;

@@ -25,7 +25,7 @@ import i18n, { syncLocaleFromStorage } from '../i18n'
 import store from '../store'
 import RootGate from '../ui-next/views/RootGate.vue'
 import './comp-source'
-import appLog from '../util/appLog'
+import appLog from '../ui-next/log'
 
 if (typeof window !== 'undefined' && !window.__cepLogHooked) {
   window.__cepLogHooked = true

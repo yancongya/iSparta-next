@@ -120,7 +120,18 @@
     &:hover { background: var(--is-inset); color: var(--is-text); }
   }
 
-  .gs-pair--about {
+  .gs-config-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--is-font-mono, monospace);
+  font-size: var(--is-fs-xs);
+  color: var(--is-text-2);
+}
+
+.gs-pair--about {
   .gs-pair__ctrl {
     display: inline-flex;
     align-items: center;
@@ -374,7 +385,18 @@ html.is-cep {
   // 关于区「当前版本 + 更新日志」与「检查更新」两组都是「标签 + 按钮」，
   // 双列网格下前一格控件多一个，flex-wrap 会把按钮甩到下一行、与右列参差错位。
   // CEP 面板窄，改为单列：每条各占一行，按钮统一 flex-end 右对齐。
-  .gs-pair--about {
+  .gs-config-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--is-font-mono, monospace);
+  font-size: var(--is-fs-xs);
+  color: var(--is-text-2);
+}
+
+.gs-pair--about {
     grid-template-columns: 1fr;
   }
 
