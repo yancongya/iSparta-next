@@ -172,7 +172,7 @@
 
 | 平台 | 架构 | 推荐下载 | 其他格式 |
 | --- | --- | --- | --- |
-| Windows 10 / 11 | x64 | `isparta-next-<版本>-win-x64.exe`（NSIS 安装版，双击安装） | `…-win-x64.zip`（免安装便携版） |
+| Windows 10 / 11 | x64 | `isparta-next-<版本>-win-x64.exe`（NSIS 安装版，双击安装） | `…-win-portable-x64.zip`（免安装便携版）/ `…-win-portable-x64.exe`（单文件便携） |
 | macOS 11+ | Apple 芯片（arm64） | `isparta-next-<版本>-mac-arm64.pkg`（系统级安装） | `…-mac-arm64.zip`（应用包） |
 | macOS 11+ | Intel（x64） | `isparta-next-<版本>-mac-x64.pkg` | `…-mac-x64.zip` |
 | Linux | x64 | `isparta-next-<版本>-linux-x64.AppImage`（免安装） | `…-linux-x64.tar.gz` |
@@ -185,7 +185,7 @@
 https://github.com/yancongya/iSparta-next/releases/latest/download/isparta-next-win-x64.exe
 ```
 
-稳定文件名：`isparta-next-win-x64.exe`、`isparta-next-mac-arm64.pkg`、`isparta-next-mac-x64.pkg`、`isparta-next-linux-x64.AppImage`、`isparta-next-cep-win.zip`、`isparta-next-cep-mac.zip`。 electron-updater 的自动更新不走这些别名，而是读各平台 `latest*.yml` 内的版本化路径。
+稳定文件名：`isparta-next-win-x64.exe`、`isparta-next-win-portable-x64.exe`、`isparta-next-win-portable-x64.zip`、`isparta-next-mac-arm64.pkg`、`isparta-next-mac-x64.pkg`、`isparta-next-linux-x64.AppImage`、`isparta-next-cep-win.zip`、`isparta-next-cep-mac.zip`。 electron-updater 的自动更新不走这些别名，而是读各平台 `latest*.yml` 内的版本化路径。
 
 三端均由 GitHub Actions 构建。安装包目前**未做代码签名 / 公证**，首次打开可能被系统拦截，按下表处理即可。
 
@@ -362,7 +362,8 @@ gh workflow run release.yml -R yancongya/iSparta-next -f bump=patch -f prereleas
 - 提交 `chore(release): vX.Y.Z [skip ci]` 并创建 `vX.Y.Z` 标签
 - **自动汇总**上个 tag 以来的 commit（feat/fix/docs/ci 等）生成 Release Notes
 - 用该版本号在 GitHub runner 上构建 Win / Linux / macOS，资产命名为：
-  - `isparta-next-<ver>-win-x64.zip`
+  - `isparta-next-<ver>-win-portable-x64.exe`（单文件便携）
+  - `isparta-next-<ver>-win-portable-x64.zip`（便携目录）
   - `isparta-next-<ver>-linux-x64.tar.gz`
   - `isparta-next-<ver>-mac-arm64.pkg`
   - `isparta-next-<ver>-mac-x64.pkg`

@@ -560,9 +560,11 @@ jobs:
           }
           # 自动更新主通道
           copy_stable "isparta-next-${VER}-win-x64.exe" "isparta-next-win-x64.exe"
+          copy_stable "isparta-next-${VER}-win-portable-x64.exe" "isparta-next-win-portable-x64.exe"
           copy_stable "isparta-next-${VER}-linux-x64.AppImage" "isparta-next-linux-x64.AppImage"
-          # 过渡：旧链接/未签名说明仍可能引用 zip / tar.gz
-          copy_stable "isparta-next-${VER}-win-x64.zip" "isparta-next-win-x64.zip"
+          # 便携 zip 同时保留旧稳定名，避免既有文档 / 脚本链接失效
+          copy_stable "isparta-next-${VER}-win-portable-x64.zip" "isparta-next-win-portable-x64.zip"
+          copy_stable "isparta-next-${VER}-win-portable-x64.zip" "isparta-next-win-x64.zip"
           copy_stable "isparta-next-${VER}-linux-x64.tar.gz" "isparta-next-linux-x64.tar.gz"
           copy_stable "isparta-next-${VER}-mac-arm64.zip" "isparta-next-mac-arm64.zip"
           copy_stable "isparta-next-${VER}-mac-x64.zip" "isparta-next-mac-x64.zip"

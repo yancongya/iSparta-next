@@ -11,6 +11,14 @@
 > 完整安装包与 Release 说明见 [Releases](https://github.com/yancongya/iSparta-next/releases)。
 > Commit 规范与 Release 正文结构见 [AGENTS.md](../AGENTS.md)。
 
+### v3.10.5（2026-11-30）
+
+**兼容与修复**
+- 修复 CEP 面板下设置弹窗空白与任务列表「未选格式」：用户目录获取增加存在性检查与 `tmpdir()` 回退，避免部分 AE 宿主环境下存储初始化失败。
+- 修复「全局设置 → 常规」长配置路径引起的横向滚动条；窄屏日志面板改为异色语义图标并补齐警告图标。
+- CEP 扩展包随包附带 `.debug`（端口 `8089`），面板控制台错误与警告会转发到应用内日志面板，便于定位宿主环境问题。
+- Windows 发布资产补齐单文件便携版：安装版与便携版改用独立产物名，避免构建冲突导致发布包缺失；Releases 同时提供 `win-x64.exe`、`win-portable-x64.exe` 与 `win-portable-x64.zip`。
+
 ### v3.10.3（2026-11-27）
 
 **输出与防覆盖**

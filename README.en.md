@@ -153,7 +153,7 @@ Get the latest build from **[Releases](https://github.com/yancongya/iSparta-next
 
 | Platform | Arch | Recommended | Alternatives |
 | --- | --- | --- | --- |
-| Windows 10 / 11 | x64 | `isparta-next-<version>-win-x64.exe` (NSIS installer) | `…-win-x64.zip` (portable) |
+| Windows 10 / 11 | x64 | `isparta-next-<version>-win-x64.exe` (NSIS installer) | `…-win-portable-x64.zip` (portable) / `…-win-portable-x64.exe` (single-file portable) |
 | macOS 11+ | Apple silicon (arm64) | `isparta-next-<version>-mac-arm64.pkg` (system-level install) | `…-mac-arm64.zip` (app bundle) |
 | macOS 11+ | Intel (x64) | `isparta-next-<version>-mac-x64.pkg` | `…-mac-x64.zip` |
 | Linux | x64 | `isparta-next-<version>-linux-x64.AppImage` (portable) | `…-linux-x64.tar.gz` |
@@ -166,7 +166,7 @@ For a link that always points to the newest release (handy in scripts/docs), use
 https://github.com/yancongya/iSparta-next/releases/latest/download/isparta-next-win-x64.exe
 ```
 
-Stable filenames: `isparta-next-win-x64.exe`, `isparta-next-mac-arm64.pkg`, `isparta-next-mac-x64.pkg`, `isparta-next-linux-x64.AppImage`, `isparta-next-cep-win.zip`, `isparta-next-cep-mac.zip`. electron-updater does not use these aliases; it reads the versioned paths inside each platform's `latest*.yml`.
+Stable filenames: `isparta-next-win-x64.exe`, `isparta-next-win-portable-x64.exe`, `isparta-next-win-portable-x64.zip`, `isparta-next-mac-arm64.pkg`, `isparta-next-mac-x64.pkg`, `isparta-next-linux-x64.AppImage`, `isparta-next-cep-win.zip`, `isparta-next-cep-mac.zip`. electron-updater does not use these aliases; it reads the versioned paths inside each platform's `latest*.yml`.
 
 All three platforms are built by GitHub Actions. Installers are **unsigned / not notarized**, so your OS may warn on first launch — expand the items below.
 
