@@ -5,7 +5,7 @@
 > **本机命令优先走统一入口**（`scripts/dev/preview.js` / `build.js` / `check.js`，见 `AGENTS.md` §1.1）——
 > 它们内置了删除守卫豁免与产物定位，比裸跑 `npm run build:*` 少踩坑。
 >
-> **章节索引**：0 准备 · A 开发态 CEP · B 桌面回归 · C 一体安装 · D 双端一起更 · **F 防覆盖/后缀/长提示（真机手动，2026-11 新增）** · **G 桌面改动→CEP 兼容回归（每次改桌面 UI/交互必做）** · **H 本轮改动快验（简化版，照着点即可）** · E 记录。
+> **章节索引**：0 准备 · A 开发态 CEP · B 桌面回归 · C 一体安装（C7–C10 装后自检）· D 双端一起更（D4–D6 装完是否生效）· **I CEP 版本测试矩阵收口（四情况统一判据 + `verify-cep-install.cjs`，2026-11-30）** · F 防覆盖/后缀/长提示（真机手动）· G 桌面改动→CEP 兼容回归（改桌面 UI/交互必做）· H 本轮改动快验（简化版）· E 记录。
 
 ---
 
@@ -123,6 +123,19 @@ foreach ($v in 6..14) {
 | C5 | 不经 junction 打开 AE → iSparta | 面板可用 |
 | C6 | 卸载 | 应用与本扩展目录删除；其它 CEP 扩展不受影响 |
 
+**C7–C10：装后状态自检（2026-11-30 双作用域 bug 后必做）**
+
+> 统一判据见 [I 章「CEP 版本测试矩阵收口」](#i-cep-版本测试矩阵收口2026-11-30)：四种更新情况共用 `verify-cep-install.cjs` 一把尺子；下面 C7–C10 是情况②（一体安装）的落地步骤。
+>
+> 背景：CEP 有两个落盘作用域，`AE 优先加载 user（%APPDATA%）`。NSIS 装的是 common（系统级），装完应删 user 旧副本；AE 开着时删除会被占用吞掉 → 出现「装完显示成功、关开面板还是旧版」。另有一种是 common 目标目录被 dev 挂载污染（无 `CSXS/` 与 `version.json`）→ 安装器安全门拒写 → 回执 `cep-replace-failed` → 面板退回「立即更新」。下面几条专门拦这两类。
+
+| # | 步骤 | 期望 |
+|---|------|------|
+| C7 | `node scripts/dev/verify-cep-install.cjs`（只读，一条命令出结论） | 退出码 0；common 有 `version.json` + `CSXS/manifest.xml` 且 `JSON.parse` 通过；user 无残留旧副本（或版本与 common 一致）；最新回执 `status:success` |
+| C8 | 关掉 AE 再重装一次（AE 不运行时） | C7 仍全绿；此时 user 副本能被正常清掉，是验证「占用吞删除」的干净对照 |
+| C9 | 若 C7 报 `cep-replace-failed` | 检查 common 目标目录是否被污染：只有散文件（`index.html/js/lib/.debug`）而无 `CSXS/manifest.xml` + `version.json` → 先备份再清目录，然后重装；勿手改安装器安全门 |
+| C10 | 若 C7 报 `version.json 解析失败` | 看 payload 字段是否 `resources\cep\...` 未转义（`\c` 非法 JSON）；这是 NSIS 写入 bug，CEP 的 `installedExtVersion()` 用 `JSON.parse` 会读成空版本 → 版本探测失效，须修安装器写入 |
+
 ---
 
 ## D. 双端一起更
@@ -132,6 +145,20 @@ foreach ($v in 6..14) {
 | D1 | 改扩展内 `version.json` 版本号为假值后启动桌面 | 启动后被**刷新回**与 app/payload 一致 |
 | D2 | （有新包时）electron-updater 热更后启动 | CEP 扩展版本同步 |
 | D3 | AE 面板内更新 UI | **不**走 electron-updater 下载；遵循 CEP 当前更新提示策略 |
+
+**D4–D6：CEP 内自更新的「装完到底生效没」验证（2026-11-30 后必做）**
+
+> 统一判据见 [I 章「CEP 版本测试矩阵收口」](#i-cep-版本测试矩阵收口2026-11-30)：下面 D4–D6 是情况④（面板内热更新）的落地步骤。
+>
+> D3 只验了"走的哪条下载链路"，没验"装完关开面板实际加载哪个版本"——这正是两个 bug 漏检的地方。
+
+| # | 步骤 | 期望 |
+|---|------|------|
+| D4 | 面板内点更新 → 下载 → 运行安装包 → 等回执 | 按钮变「更新安装完成 / 请重启扩展面板」，不再退回「立即更新」；若退回，`verify-cep-install.cjs` 看回执 detail（`cep-replace-failed` = common 污染，`missing-result` = 回执竞态） |
+| D5 | **关闭扩展面板再重新打开**（不重启 AE） | 面板显示的是新版（版本号/新功能在）。若还是旧版 → 跑 C7，基本是 user 旧副本没删掉（AE 开着时删除被吞），关 AE 删 user 副本后重开 |
+| D6 | 重启 AE 后再开面板 | 与 D5 同版本；`verify-cep-install.cjs` 双作用域版本一致、回执 success |
+
+> 判定口径：**装完显示成功 ≠ 生效**。D5 是唯一能证明"关开面板就生效"的一步，不能用 D4 的按钮态代替。
 
 ---
 
@@ -366,6 +393,57 @@ CEP 侧按 A1/A2 挂 junction + PlayerDebugMode，`node scripts/dev/cep-mode.js 
 ### H4. 判定
 
 任一行不符合 → 截图 + 报错发我，我判是回归还是环境差异。**全过** → E 表 H 行勾选，本轮真机验收闭环。
+
+---
+
+## I. CEP 版本测试矩阵收口（2026-11-30）
+
+> **唯一入口**：所有"扩展到底是什么版本、从哪来、装完生效没"的问题，先跑 `node scripts/dev/verify-cep-install.cjs`（只读，一条命令出 PASS/WARN/FAIL + 情况判定）。本章收编 C7–C10 / D4–D6，四种情况只用这一把尺子量，避免每次现编判据。
+>
+> **两条铁律**：① **装完显示成功 ≠ 生效**——唯一证明是"关开面板（或重启 AE）后读到的是新版"；按钮态和回执都不能代替。② **AE 优先加载 user（`%APPDATA%`）副本**，common（系统级）只是另一份落盘；两者版本不一致时以 user 为准。
+
+### I.0 四种情况的完整矩阵
+
+| 情况 | ID | 作用域 | 版本从哪读 | 怎么造出来 | 期望 / 判据 |
+|------|----|--------|-----------|-----------|------------|
+| **① dev 热更新** | `io.github.isparta-next.dev` | user，独立目录 + 6 个子目录 junction 指向源码 | **无 version.json**；看 `CSXS/manifest.xml` 的 `ExtensionBundleVersion`（=0.1.0，不是应用版本） | `node scripts/dev/cep-mode.js dev`；改源码后关开面板 | 脚本报「dev 位就绪 junction=6 bundleVer=0.1.0」；改源码关开面板即生效；与生产位是 AE 菜单两个条目、互不覆盖。复核用 `cep-mode.js status`，**别看面板标题版本号（编译内联会漂移）** |
+| **② 一体安装（NSIS）** | `io.github.isparta-next` | common（**x86** 的 Common Files） | `version.json` 的 `version` + `source=nsis` | `build.js win` 出包 → 安装向导双勾 | 脚本退出码 0：common 有合法 `version.json`（可 `JSON.parse`）+ `CSXS/manifest.xml`；user 无残留（或版本一致）；最新回执 `status:success` |
+| **③ 桌面自刷新** | 同上 | common 或 user（由作用域判定决定） | `version.json`，`source=app-self-check` | 改扩展内 version.json 为假值后启动桌面；或 electron-updater 热更后启动 | 启动后版本被刷新回与 app/payload 一致（D1/D2）。⚠️ 已知隐患见 I.3 |
+| **④ 面板内热更新** | 同上 | common + 删 user；`source=nsis` | 同上 + 安装回执 detail | 面板内点更新 → 下载 → 运行安装包 | 按钮变「更新安装完成 / 请重启扩展面板」，**不退回「立即更新」**（D4）；关开面板是新版（D5）；重启 AE 仍是新版（D6） |
+
+### I.1 统一自检脚本
+
+```bash
+node scripts/dev/verify-cep-install.cjs     # 退出码 0=健康，1=发现问题
+```
+
+只读、不改文件、不联网，逐项输出：
+
+- ① dev 位：存在性、junction 数、bundleVer、bundleId 是否 `.dev`；
+- ②③ 生产位：common(x86) / common(64 位参照) / user 三处路径的存在、`version` / `source` / `mtime`、`version.json` 能否 `JSON.parse`、`CSXS/manifest.xml` 在不在；
+- ④ 最新安装回执：取 `install-result-<ts>.json` 中 mtime 最新一份，打印 `status` / `detail`；
+- **情况判定**：综合 source 与目录存在性，给出当前属于①②③④哪种 + 是否健康。
+
+### I.2 三条失败判据（对应三个已知 bug）
+
+| 脚本报什么 | 根因 | 处理 |
+|-----------|------|------|
+| `回执 failed: detail=cep-replace-failed` | common 目标目录被 dev 挂载污染成散文件（无 `CSXS/` + `version.json`）→ 安装器安全门拒写 | 备份后清污染目录再重装；勿手改安全门（见 C9） |
+| `双作用域版本不一致: common=X user=Y` | AE 开着时安装器删 user 副本被占用吞掉 → AE 优先加载 user 旧版 | 关 AE → 删 user 副本 → 重开 AE（见 D5 / C8） |
+| `version.json 非法 JSON`（`\c` 未转义） | NSIS 写 payload 路径没转义反斜杠；CEP 的 `installedExtVersion()` 用 `JSON.parse` → 读成空版本 | **待修 bug**，修 `installer.nsh` 写入后重新出包（见 C10） |
+
+### I.3 待修 bug（已知，未混入本章流程）
+
+1. **`version.json` 非法 JSON**：`installer.nsh` 写 `payload:"resources\cep\..."` 反斜杠未转义 → `JSON.parse` 失败。修法：路径改 `/` 或 `\\`，补 L1 守卫；需重新出包验证。
+2. **桌面自刷新路径错位**：`background.js` / `cepSync.js` 只认 64 位 `CommonProgramFiles`，真机 CEP 在 `(x86)`，会误判作用域并在 user 重新播种 → 双副本来源之一。脚本已在 x86/64 存在性不一致时 WARN。
+
+> 这两个是代码修复、会触发重新出包，**不属验收规范本身**；修完回到 I.0 矩阵重跑对应情况即可。
+
+### I.4 交叉引用
+
+- 一体安装装后自检：C7–C10（本章 I.2 三条判据来源）。
+- 面板内更新是否真生效：D4–D6（本章 I.0 情况④判据来源）。
+- dev 位形态细节：`CEP-DEV-SWITCH.md`「dev 位版本判定」节。
 
 ---
 

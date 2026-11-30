@@ -64,6 +64,33 @@
 - 菜单 `io.github.isparta-next` → 系统级真实版；
 - 菜单 `io.github.isparta-next · DEV` → 用户级开发位。
 
+### 3.1 dev 位版本判定（2026-11-30）
+
+**dev 位没有 `version.json`**，它是独立 ID `io.github.isparta-next.dev` 的"源码镜像"：6 个子目录
+（`ui/jsx/lib/bin/css/js/icons`）用 junction 指回 `targets/cep`，散文件是硬链接/拷贝。所以：
+
+- **不看版本文件**：dev 位不写 `version.json`，`source` / `version` 字段都不存在；
+- **看 manifest**：`CSXS/manifest.xml` 的 `ExtensionBundleVersion` 恒为 `0.1.0`（dev 派生自生产 manifest，
+  只改 ID / MainPath / 菜单名，**不改 bundleVer**），`ExtensionBundleId` 必须是 `.dev`；
+- **看形态**：`node scripts/dev/cep-mode.js status` → dev 位 `junction=6`、MainPath 指向 `./dev-hmr.html`，
+  菜单名带 `· DEV`；
+- **验证热更生效**：改 `src/` 或 `targets/cep/` 源码 → AE 关开面板（点 DEV 条目）→ 新代码在，
+  即热更链路通；生产位全程不受影响。
+
+**dev 与热更新 / 真实版的互不干扰边界**：
+
+| 维度 | dev 位 | 真实版（生产 / 热更新） |
+|------|--------|------------------------|
+| ID | `io.github.isparta-next.dev` | `io.github.isparta-next` |
+| 作用域 | user（独立目录 + junction） | common(x86) + 可选 user |
+| 版本载体 | manifest bundleVer `0.1.0`（无 version.json） | `version.json`（`source:nsis` / `app-self-check`） |
+| 更新方式 | 改源码关开面板（8082 HMR） | 面板内下载安装包 / 桌面自刷新 |
+| 验收脚本里的身份 | 情况① | 情况②③④ |
+
+> 注意：dev 位污染曾导致安装器"目标目录归属无法确认"失败（`cep-replace-failed`）——那是历史 v1
+> 把散文件写进**生产 common 位**留下的残留，与现在独立 ID 的 dev 位无关。若验收脚本报 common
+> 目录结构不完整，先查是不是旧残留，按 `ACCEPTANCE-RUNBOOK.md` I.2 处理，勿把 dev 位当根因。
+
 ---
 
 ## 4. 用法
