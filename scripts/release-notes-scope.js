@@ -110,8 +110,14 @@ function collect (tag, prev) {
   }
 }
 
+// bad-range 多因本地缺上一版 tag（浅克隆 / 未 fetch），给出可直接复制的修复命令
+function rangeHint (data) {
+  if (!data.error || data.error.indexOf('bad-range:') !== 0) return []
+  return ['  修复：git fetch origin tag ' + data.prev + '（CI 里 fetch-depth: 0，不受影响；这是本地环境问题）']
+}
+
 function groupLines (data) {
-  if (data.error) return ['  （无法计算提交清单：' + data.error + '）']
+  if (data.error) return ['  （无法计算提交清单：' + data.error + '）'].concat(rangeHint(data))
   const order = ['feat', 'fix', 'refactor', 'perf', 'docs', 'chore', 'test', 'other']
   const grouped = {}
   data.commits.forEach(function (c) { (grouped[c.type] = grouped[c.type] || []).push(c) })
@@ -161,6 +167,7 @@ function check (data, tag) {
   }
   if (data.error) {
     console.error('FAIL  无法独立计算提交清单：' + data.error)
+    rangeHint(data).forEach(function (l) { console.error(l) })
     return false
   }
   if (declared !== data.count) {

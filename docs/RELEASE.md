@@ -50,6 +50,28 @@ git push origin master
 
 > **推荐流程：先 dry-run，全绿后再正式发。** dry-run 用与正式发版相同的流程算版本并构建全部平台产物，但不写回版本号、不提交、不打 tag、不创建 Release，可提前暴露文案结构或产物收集问题。赶时间可跳过——正式发版本身的 `version` job 同样校验文案，构建流程与 dry-run 一致；跳过时务必用 `gh run watch` 盯完整结果。dry-run 若报假失败（见 [§4 失败时](#4-失败时)），不要误判为构建坏了。
 
+> ⚠️ **dry-run / 正式发都 checkout `github.sha`（即目标分支的远端最新提交），不是你本地工作区。** 任何修复（配置、文案、脚本）必须先 `commit + push` 到目标分支，CI 才读得到。只在本地改了没 push 就触发，CI 跑的还是旧代码——日志里的产物名 / 报错会「看起来没生效」，白跑一次（v3.10.5 曾因此把已修的 `spawn EBUSY` 又跑挂一遍）。
+
+### 验证发版自身的改动：临时分支流程
+
+若这次要验证的正是**发版流程 / 配置 / 文案本身的修复**（不想直接推 `master`），走临时分支，避免污染主干：
+
+```text
+从 master 建分支（如 ci/dryrun-xxx）→ 只提交相关修复 → push 到 origin
+    ↓
+gh workflow run release.yml --ref ci/dryrun-xxx -f bump=patch -f dry_run=true
+    ↓
+gh run watch <run-id> —— 全绿再继续（含 scope 门禁，见下）
+    ↓
+确认 master 可快进：git fetch origin master && git log master..ci/dryrun-xxx
+    ↓
+git checkout master && git merge --ff-only origin/ci/dryrun-xxx && git push origin master
+    ↓
+在 master 上正式发版（下方命令）
+```
+
+注意：**临时分支多出的 commit 会被 scope 门禁计入「用户可见提交」**（除非是 `chore(release)` / `fix(preview|guard|mock)` 等内部口径）。若分支上加了 `fix(ci)` 这类提交，必须同步补进目标版本的 `vX.Y.Z.md` 并更新 `RELEASE_SCOPE`，否则门禁在 bump 前就拦下——这不是 bug，是门禁在提醒「这条修复该不该写进更新日志」。用 `chore(release):` 前缀提交纯文书改动可避开计数自增。
+
 ### 推荐：一键脚本
 
 ```powershell
@@ -134,6 +156,8 @@ node scripts/release-notes-scope.js vX.Y.Z --prev vX.Y.Z-prev --check
 
 它用与清单同一口径独立复算 `prev..本版` 的提交数，与文案声明不符即 `exit 1` 中止发版，并打印完整清单提示漏了哪些。首版无上一版 tag 时打印 SKIP 跳过。本地自查同样用 `--check`。校验逻辑由 `node scripts/release-notes-scope.l1.js` 守卫。
 
+> **本地自查前先 fetch 上一版 tag**：`git fetch origin tag vX.Y.Z-prev`。克隆较浅 / 未拉全 tag 时，本地缺 prev tag 会让脚本报 `bad-range`（CI 里 `fetch-depth: 0` 不受影响），属于环境问题不是文案问题。脚本现已在该错误后直接打印这条修复提示。
+
 ### 版本一致性守卫
 
 改写版本号后，CI 的 **Verify version consistency** 步骤会跑 `scripts/check-version-consistency.js --expect <目标版本>`，确认以下四处指向同一个版本号，任一漂移即中止发版：
@@ -174,10 +198,11 @@ node scripts/dev/check.js all                      # lint + pack + version + por
 1. `gh run view <id> --repo yancongya/iSparta-next --log-failed`
 2. **Bump version** 失败 → 分支保护禁止 bot 直推，或版本/tag 冲突
 3. **Collect & rename assets** 失败 → 检查 `latest*.yml` / 安装包是否生成；收集脚本须用通配符，勿写死不存在的文件名
-4. **Build** 失败 → 本地 `npm run build:windows`；本机网络无法下载 NSIS 工具时可用本地缓存/ELECTRON_BUILDER_NSIS_DIR（CI 通常无此问题）
-5. **Publish** 失败 → tag 是否已推、Artifact 是否非空
-6. **dry-run 的 `Write macOS pkg update manifest` 报 `Missing macOS installer: ...isparta-next-<旧版本>-mac-x64.pkg`** → **假失败，不是构建坏了**：dry-run 不写回版本号，`package.json` 仍是旧版本（如 3.7.1），但产物已按 CI 算出的目标版本（如 3.7.2）命名；旧脚本按 `package.json` 读旧版本去找文件，两者对不上即报缺失。已修复为从 CI 传入的 `RELEASE_VERSION` 读目标版本（未传时回退读 `package.json`，兼容日常构建）。**识别特征**：报错里的版本号 = 发版前的旧版本号，且失败 step 是写 pkg 清单（其余构建 job 均 success）。遇到可直接进入正式发版，正式发版会写回版本、两边一致，不会触发此错。
-7. 错误 tag 需删除后再发：
+4. **Build (win)** 失败报 `Error: spawn EBUSY` → 栈在 `NsisTarget.computeScriptAndSignUninstaller → execWine(installerPath)`：NSIS 编译完要执行刚生成的 exe 提取/签名卸载器，若该文件被并发占用即报此错。根因是 `nsis` 与 `portable` 两个 target 用了**同一个 `artifactName`**、并发写同一个 exe（v3.10.4 曾靠竞态运气成功，v3.10.5 才修）。核对 `electron-builder.yml`：必须有顶层 `portable.artifactName`（含 `-portable-`）与 NSIS 产物名分开；同时 `.github/workflows/release.yml` 的 `Collect & rename assets` 需保留 `*portable*` 文件名，不可一律改成 `win-x64.*`。这是一类**偶发竞态**，失败重跑也可能蒙混过关，别当成网络抖动忽略。
+5. **Build** 其他失败 → 本地 `npm run build:windows`；本机网络无法下载 NSIS 工具时可用本地缓存/ELECTRON_BUILDER_NSIS_DIR（CI 通常无此问题）
+6. **Publish** 失败 → tag 是否已推、Artifact 是否非空
+7. **dry-run 的 `Write macOS pkg update manifest` 报 `Missing macOS installer: ...isparta-next-<旧版本>-mac-x64.pkg`** → **假失败，不是构建坏了**：dry-run 不写回版本号，`package.json` 仍是旧版本（如 3.7.1），但产物已按 CI 算出的目标版本（如 3.7.2）命名；旧脚本按 `package.json` 读旧版本去找文件，两者对不上即报缺失。已修复为从 CI 传入的 `RELEASE_VERSION` 读目标版本（未传时回退读 `package.json`，兼容日常构建）。**识别特征**：报错里的版本号 = 发版前的旧版本号，且失败 step 是写 pkg 清单（其余构建 job 均 success）。遇到可直接进入正式发版，正式发版会写回版本、两边一致，不会触发此错。
+8. 错误 tag 需删除后再发：
 
 ```powershell
 git push origin :refs/tags/vX.Y.Z
@@ -193,6 +218,7 @@ git tag -d vX.Y.Z
 - 不要手打 `v*` tag 指望自动出包（只有 Release 工作流会创建公开 Release）
 - 不要对同一版本号连点两次
 - 不要删改 Release 上的 `latest*.yml`
+- **改发布资产命名时，必须四处同步，漏一处就会让稳定下载链接失效**：① `electron-builder.yml` 的 `artifactName`（及 target 级如 `portable.artifactName`）；② `.github/workflows/release.yml` 的 `Collect & rename assets` 与 `Add stable-named aliases`；③ 两版 README 的下载表与稳定文件名清单；④ `docs/CHANGELOG.md` 与 `.github/release-notes/vX.Y.Z.md` 的下载说明。新增资产类型（如便携 exe/zip）还要确认 `Add stable-named aliases` 里有对应别名，旧别名若要保留需显式指向新文件（v3.10.5 曾漏改 `isparta-next-win-x64.zip`，发版前才补）。
 
 ## 6. 给 Agent 的最短路径
 

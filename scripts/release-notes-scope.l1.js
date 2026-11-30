@@ -21,9 +21,14 @@ let failed = 0
 function ok (name, cond, detail) {
   if (cond) { passed++; console.log('  PASS', name) } else { failed++; console.log('  FAIL', name, detail == null ? '' : JSON.stringify(detail)) }
 }
-function runCheck (tag) {
+// 显式传 prev：不依赖 git describe 自动找最近 tag，避免本地装了更晚的 tag 后
+// prev 被误判成新 tag、range 反转成 0 条而误报（CI 里本来就走 --prev）。
+function runCheck (tag, prev) {
+  const args = [path.join(__dirname, 'release-notes-scope.js'), tag]
+  if (prev) args.push('--prev', prev)
+  args.push('--check')
   try {
-    execFileSync(process.execPath, [path.join(__dirname, 'release-notes-scope.js'), tag, '--check'],
+    execFileSync(process.execPath, args,
       { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
     return { code: 0 }
   } catch (e) {
@@ -64,7 +69,7 @@ function main () {
   ok('v3.10.3 文案含声明行', scope.DECL_RE.test(notes))
   const declared = Number((notes.match(scope.DECL_RE) || [])[1])
   ok('声明数 == 实际用户可见提交数', declared === data.count, { declared, actual: data.count })
-  const r = runCheck('v3.10.3')
+  const r = runCheck('v3.10.3', 'v3.10.2')
   ok('--check 一致时 PASS（exit 0）', r.code === 0, { code: r.code, out: (r.out || '').slice(0, 160) })
 
   // ---- 5) 缺失/错误声明必须 FAIL（临时改文案，finally 恢复）----
@@ -72,10 +77,10 @@ function main () {
   const backup = fs.readFileSync(p, 'utf8')
   try {
     fs.writeFileSync(p, backup.replace(/<!--\s*RELEASE_SCOPE:\s*\d+\s*-->/i, ''), 'utf8')
-    const miss = runCheck('v3.10.3')
+    const miss = runCheck('v3.10.3', 'v3.10.2')
     ok('缺少声明时 --check FAIL（exit 1）', miss.code === 1 && /RELEASE_SCOPE/.test(miss.out), { code: miss.code })
     fs.writeFileSync(p, backup.replace(/RELEASE_SCOPE:\s*\d+/, 'RELEASE_SCOPE: 1'), 'utf8')
-    const wrong = runCheck('v3.10.3')
+    const wrong = runCheck('v3.10.3', 'v3.10.2')
     ok('声明数错误时 --check FAIL（exit 1）', wrong.code === 1 && /实际有/.test(wrong.out), { code: wrong.code })
   } finally {
     fs.writeFileSync(p, backup, 'utf8')
