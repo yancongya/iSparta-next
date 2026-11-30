@@ -450,6 +450,9 @@ import { automaticRetryCount, effectiveQualityStart } from '../../util/sizeLimit
 import {
   OUTPUT_FORMATS, normalizeOutputFormats, invalidateDefaultOutputFormats
 } from '../../util/outputFormats'
+import {
+  mergeSettingChanges, normalizeDebugLogSetting
+} from '../../util/globalPrefs'
 import QualityRetrySliders from '../../ui-next/components/QualityRetrySliders.vue'
 import { openReleaseNotes } from '../../ui-next/releaseNotesDialog'
 
@@ -976,9 +979,8 @@ export default {
         // palette 有 normalizePalette 兜底；物化归一值，保存后与出厂默认同构
         setting.options.palette = normalizePalette(setting.options)
         // 后加字段：本地调试日志开关（缺省关闭，旧配置零破坏）
-        if (!setting.options.debugLog || typeof setting.options.debugLog.enabled !== 'boolean') {
-          setting.options.debugLog = { enabled: false }
-        }
+        // 只归一 enabled 类型，保留 port 等其余字段，避免异常类型时连带抹掉用户已配端口
+        normalizeDebugLogSetting(setting)
       }
       return setting
     },
@@ -1096,14 +1098,31 @@ export default {
       updateService.loadMeta().then((meta) => {
         if (meta && meta.version) { this.appVersion = meta.version }
       }).catch(() => {})
-      // 打开弹窗时记录基线，保存时据此判断帧率/循环是否被改动
+      // 打开弹窗时记录基线：_lastSaved 用于帧率/循环比对，_lastSavedSetting 用于
+      // 保存时的叶子级 diff-merge（避免整包写回回滚期间其他入口写入的字段）
       this._lastSaved = this.setting && this.setting.options
         ? JSON.parse(JSON.stringify(this.setting.options))
+        : null
+      // 基线必须用「归一前的原始 storage 值」：loadSetting 做的缺字段补齐/类型归一
+      // 属于需要落盘的改动；若基线取归一后的 this.setting，diff 会把归一误判为未改，
+      // 从而保留 storage 里的旧值（如 debugLog.enabled 字符串）。
+      let rawSetting = null
+      try { rawSetting = JSON.parse(storage.getItem('globalSetting')) } catch (e) { rawSetting = null }
+      this._lastSavedSetting = rawSetting
+        ? JSON.parse(JSON.stringify(rawSetting))
         : null
     },
     changeVarible () {
       const prev = this._lastSaved || null
-      storage.setItem('globalSetting', JSON.stringify(this.setting))
+      // 保存瞬间重读最新配置：面板打开期间任务面板压缩开关等入口可能已写入 storage，
+      // 只覆盖用户本次真正改动的叶子字段，其余保留最新值（见 util/globalPrefs.mergeSettingChanges）
+      let latest = null
+      try { latest = JSON.parse(storage.getItem('globalSetting')) } catch (e) { latest = null }
+      const toSave = mergeSettingChanges(this._lastSavedSetting, this.setting, latest)
+      storage.setItem('globalSetting', JSON.stringify(toSave))
+      this._lastSavedSetting = this.setting
+        ? JSON.parse(JSON.stringify(this.setting))
+        : null
       // 合成树的格式图标初值缓存要跟着新默认失效，否则要等下次启动才生效
       invalidateDefaultOutputFormats()
       try {

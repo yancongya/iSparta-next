@@ -173,7 +173,13 @@ var globalSetting = window.storage.getItem('globalSetting');
 
 if (!globalSetting) {
 
-  let tempSetting = defaultState;
+  // 全新安装：出厂配置本身就是最新默认值，无需再跑迁移。
+  // 打上一次性标记，避免用户首次会话改过的值在第二次启动时被迁移块打回（issue #3 同型残留）。
+  // 用 cloneDeep 副本加标记，不改 defaultState 本身（它是 Vuex state，不能被迁移标记污染）。
+  let tempSetting = _.cloneDeep(defaultState)
+  tempSetting.frameRateMigrated = true
+  tempSetting.outputSuffixMigrated = true
+  tempSetting.outputTemplateMigrated = true
   window.storage.setItem('globalSetting', JSON.stringify(tempSetting))
 } else {
   // 迁移：全局默认帧率无独立编辑入口，同步为最新出厂默认值
@@ -194,13 +200,23 @@ if (!globalSetting) {
           changed = true
         }
       }
-      if (parsed.options.frameRate !== defaultState.options.frameRate) {
-        parsed.options.frameRate = defaultState.options.frameRate
+      // 一次性迁移：旧版帧率无独立编辑入口，出厂默认升级时需同步一次。
+      // globalSetting.vue 已有帧率输入框，不能再每次启动覆盖用户值（issue #3 评论反馈）。
+      if (!parsed.frameRateMigrated) {
+        if (parsed.options.frameRate !== defaultState.options.frameRate) {
+          parsed.options.frameRate = defaultState.options.frameRate
+          changed = true
+        }
+        parsed.frameRateMigrated = true
         changed = true
       }
-      // 仅当仍为旧出厂后缀 iSpt 时迁移为空，保留用户自定义后缀
-      if (parsed.options.outputSuffix === 'iSpt') {
-        parsed.options.outputSuffix = ''
+      // 一次性迁移：旧出厂后缀 iSpt 清空。加标记，避免用户显式填 iSpt 后每次启动被抹掉。
+      if (!parsed.outputSuffixMigrated) {
+        if (parsed.options.outputSuffix === 'iSpt') {
+          parsed.options.outputSuffix = ''
+          changed = true
+        }
+        parsed.outputSuffixMigrated = true
         changed = true
       }
       // 后加字段：冲突格式缺省为空（旧任务沿用 outputName 原值，不改行为）
@@ -236,9 +252,15 @@ if (!globalSetting) {
         parsed.options.outputTo.mode = defaultState.options.outputTo.mode
         changed = true
       }
-      var gTpl = migrateLegacyOutputTpl(parsed.options.outputTo.template)
-      if (gTpl !== parsed.options.outputTo.template) {
-        parsed.options.outputTo.template = gTpl
+      // 一次性迁移：旧默认模板 {srcPath}/output → {srcPath}。
+      // 用户显式填旧模板时不再被每次启动改回。
+      if (!parsed.outputTemplateMigrated) {
+        var gTpl = migrateLegacyOutputTpl(parsed.options.outputTo.template)
+        if (gTpl !== parsed.options.outputTo.template) {
+          parsed.options.outputTo.template = gTpl
+          changed = true
+        }
+        parsed.outputTemplateMigrated = true
         changed = true
       }
       // seqDirTemplate 为后加项：补齐为新出厂默认，保证新建任务默认落在工程旁合成名目录

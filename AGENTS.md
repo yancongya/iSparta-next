@@ -19,6 +19,8 @@
 | 色深压缩测试 | `node scripts\palette-compress.l1.js`；验证 `src\util\paletteConfig.js`（档位吸附 / 旧配置回退 quality / 逐级降色数）、apngCompress 色数参数分发、applyStartPlan 色深规划、apng2gif→gifsicle GIF 色深链路（`--colors N` + 失败兜底） |
 | 体积闸测试 | `node scripts\sizeGate.l1.js`；验证 sizeGate 双路线重试（quality 逐级降 / colors 逐档降色数）、临时产物路径与原始 quality 恢复（沙箱 path 用 posix 形态，与 sizes 键一致） |
 | 覆盖源文件三选测试 | `node scripts\overwrite-choice.l1.js`；验证预检弹窗三选的后果：直接覆盖（写 `overwriteSource` 授权）/ 加后缀另存（按格式写实际产物名）/ 取消（零副作用），双平台 + 三语 key |
+| 全局设置迁移守卫 | `node scripts\global-frame-rate.l1.js`；验证帧率 / 输出后缀 / 输出路径模板三组启动迁移都只跑一次，用户显式填写的旧默认值不再被覆盖（issue #3 后续评论） |
+| 全局设置写入守卫 | `node scripts\global-settings-write.l1.js`；验证设置面板保存的叶子级 diff-merge 不回滚期间其他入口的写入、debugLog 归一保留 port、基线必须取归一前原始值 |
 | bridge path 面守卫 | `node scripts\bridge-path-surface.l1.js`；**renderer 侧 path 只有 join/dirname/basename/sep**（bridge 契约，见 `docs/BRIDGE.md` §2.3）。新增代码误用 `path.extname` 等面外方法 → 桌面真机抛 `path.xxx is not a function`，且浏览器 mock 因 `isMockEnv()` 短路预检碰不到、L1 沙箱注入真 node path 又会掩盖成绿灯。守卫会精确报出文件+行号；需「去扩展名文件名」用 `src\util\pathUtil.js` 的 `basenameNoExt()` |
 | CEP 兼容守卫 | `node scripts\dev\check.js cep`；静态检查桌面/CEP 共享源未分叉、关键宿主门控存在、三语 key 齐。**改任何桌面 UI / 交互逻辑后必须跑**（见 §8.6） |
 | 图标再生 | 见 `scripts\build-app-icons.js`、`scripts\make-icons-from-png.py`、`scripts\make-installer-images.py`（勿手改位图当源） |
@@ -393,3 +395,15 @@ CEP 的 6 条合成任务虽共用同一 `tip.js`，却无法确认 CEP 下合�
 - **禁用 DevTools 刷新**：在 AE CEP 面板里刷新必须 **关闭面板再重新打开**，不能点 DevTools 刷新按钮或按 `Ctrl+R`，否则会丢失 AE 注入的 Node.js 上下文并报 `require is not defined`。
 - **确认 AE 实际加载路径**：覆盖本地 `targets/cep/ui/` 进行真机验证前，先看日志面板首行 `log ready` 路径，确认 AE 加载的是 `AppData\Roaming\Adobe\CEP\extensions\...` 还是 `Program Files (x86)\...`。
 - **控制台日志合并**：`targets/cep/.debug`（端口 `8089`）随包打包；`src/cep/main.js` 已拦截 `console.error`/`warn`、`window.onerror` 与 `unhandledrejection` 转发至 `appLog` 日志面板。
+
+
+### 测试可信度与防假通过（强制）
+
+- **防回归守卫必须做负向对照**：只跑修复版看全绿不算数。须从 `git show HEAD:<file>` 取修复前真代码，与修复版在同一 vm 沙箱喂**完全相同**的输入，确认 bug 版真的变红（修复版保住 / bug 版被抹）。断言区分不出前后，全绿无意义。范式见 `scripts/global-frame-rate.l1.js`。
+- **端到端「改值→重启→值保持」必须配毒药对照组**：先往 storage 注入必然被处理的坏值（旧配置 + 一次性标记 false），刷新确认它被迁移成默认值且标记打上——证明目标逻辑真的执行，排除「值恰好没被碰」的假象；再注入用户自定义值连刷两次确认保持。只测后者不足以证明迁移跑过。
+- **毒药 / 对照输入的字段要补全**：只写要改的字段会把同对象其他字段抹成 undefined，导致 `=== 'iSpt'` 这类判断不命中、产生假 FAIL（曾踩：只写 frameRate 漏掉 outputSuffix）。构造前先复制完整默认结构。
+- **web mockup 持久化路径坑**：mock storage 在 `/isparta-mock-home/.isparta-next/localstorage-dev.json`（不是 `/isparta-mock-tmp/iSparta/`，后者是另一份）；读错文件会把成功保存误判为失败。刷新页面 ≈ 重新执行 store 启动迁移，可模拟重启验持久化。
+- **preview.js 服务清理**：结束整条进程树用 `taskkill /PID <顶层PID> /T /F`（顶层是 `node scripts/dev/preview.js ...`）；被强杀的后台 shell 退出码 1 是预期收尾，不是测试失败，勿当新问题排查。
+- **一次性迁移标记要在首次初始化就打**：默认配置初始化（`if (!globalSetting)` 分支）写入的 `defaultState` 若不带迁移标记，全新用户首次会话改的值会在第二次启动被迁移块打回——同型残留。初始化时用 `_.cloneDeep(defaultState)` 副本加标记，不改 `defaultState` 本身（它是 Vuex state）。守卫须覆盖「全新安装 → 首次会话改值 → 再次启动」路径，不只测已有配置。
+- **设置保存用叶子级 diff-merge，别整包覆盖**：全局设置面板打开期间，其他入口（任务面板压缩开关 / 另一进程的 CEP）可能写 storage；保存时整包写回会回滚这些字段。`mergeSettingChanges(base, edited, latest)` 只覆盖用户本次改动的叶子。两个配套铁律：① 基线 `base` 必须取「归一前的原始 storage 值」，不能取 `loadSetting()` 归一后的 `this.setting`，否则 `loadSetting` 补字段/类型归一的改动被 diff 当成"未改"、旧值永留；② 归一函数（如 `normalizeDebugLogSetting`）只修异常字段类型，保留同对象其他字段（port），不要整包替换。
+- **mock storage 内存缓存坑**：浏览器里直接改 localStorage 的 mock fs 文件，bridge 的 `storage` 有内存缓存、读不到；端到端注入配置必须走 `window.ispartaAPI.storage.setItem(...)` 或注入后刷新页面。只看 localStorage 会误判成产品 bug（曾把 port 保留误判为失效）。
