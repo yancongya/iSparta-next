@@ -401,7 +401,13 @@ jobs:
                 dest="isparta-next-${VERSION}-mac-x64.${ext}"
               fi
             elif [[ "$PLATFORM" == "win" ]]; then
-              dest="isparta-next-${VERSION}-win-x64.${ext}"
+              # 便携版（单文件 exe / 目录 zip）保留独立名字，否则会与 NSIS 安装包互覆盖，
+              # 且发布说明里的 win-portable-x64.* 链接会失效。
+              if [[ "$base" == *portable* ]]; then
+                dest="isparta-next-${VERSION}-win-portable-x64.${ext}"
+              else
+                dest="isparta-next-${VERSION}-win-x64.${ext}"
+              fi
             else
               dest="isparta-next-${VERSION}-linux-x64.${ext}"
             fi

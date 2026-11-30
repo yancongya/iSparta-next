@@ -67,6 +67,11 @@ nsis:
   include: ./build/installer.nsh
   # SignPath Foundation 免费签名（审核通过后在 CI 注入，勿把密钥写进仓库）：
   # win.sign: SignPath
+# 单文件便携版必须与 NSIS 安装包使用不同产物名：
+# 全局 artifactName 会让两个 target 并发写同一个 exe，触发 Windows spawn EBUSY；
+# 同时发布说明承诺的 isparta-next-${version}-win-portable-x64.exe 也会缺失。
+portable:
+  artifactName: isparta-next-${version}-${os}-portable-${arch}.${ext}
 mac:
   # CI 无证书环境：不签名、不公证。macOS 一体 pkg 由 scripts/build-mac-pkg.js
   # 从此处生成的 .app 组装；zip 保留给现有便携分发。
