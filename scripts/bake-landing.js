@@ -90,6 +90,8 @@ function mapRelease (rel) {
     notes: formatNotes(rel.body),
     assets: {
       win: pickAsset(assets, [/win-x64\.exe$/i, /win-x64\.zip$/i]),
+      winPortableExe: pickAsset(assets, [/win-portable-x64\.exe$/i]),
+      winPortableZip: pickAsset(assets, [/win-portable-x64\.zip$/i]),
       macArm: pickAsset(assets, [/mac-arm64\.zip$/i]),
       macX64: pickAsset(assets, [/mac-x64\.zip$/i]),
       linux: pickAsset(assets, [/linux-x64\.AppImage$/i, /linux-x64\.tar\.gz$/i])

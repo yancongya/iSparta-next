@@ -1921,7 +1921,11 @@ html[data-theme="dark"] .hero-shot img {
 }
 
 /* download */
+/* 抬到页脚之上：变体菜单从卡片下沿展开时，下载区紧邻 .foot（z-index:1），
+   不抬层级会被页脚盖住。仍低于 sticky 顶栏（20），不遮挡导航。 */
 .section-dl {
+  position: relative;
+  z-index: 2;
   padding-top: 24px;
 }
 
@@ -2022,6 +2026,73 @@ html[data-theme="dark"] .author-tools li a {
   grid-template-rows: auto auto 1fr;
   gap: 0 48px;
   align-items: start;
+  /* 抬到 dl-note 之上：变体菜单从卡片向下展开，需盖住下方说明文字。
+     仍在 section-dl 的 z-index:1 内，盖不过 sticky 顶栏——菜单向下展开不碰顶栏。 */
+  position: relative;
+  z-index: 2;
+}
+
+/* 可切换瓦片：包住主卡 + 变体按钮 + 菜单，作为 flex item 参与 .dl-row 布局。
+   ⚠ 卡片本体继续用 .dl-tile 承担所有交互（设备徽标/磁吸/气泡/实时链接），
+   包装层只做相对定位锚点，不改变原有选择器。 */
+.dl-tile-wrap {
+  position: relative;
+  flex: 0 1 148px;
+  min-width: 104px;
+}
+.dl-tile-wrap > .dl-tile {
+  width: 100%;
+  /* 切换图标独占底部一条留白，不再压到 .dl-tile__sub。
+     .dl-tile 内容整体垂直居中，加 bottom padding 只会把文字上移，
+     不动按钮的右下角定位。 */
+  padding-bottom: 38px;
+  /* 切换图标已占据右下角；瓦片自带的 hover 下载箭头会与它叠在一起。
+     主卡本身仍可点击下载，这里只去掉重复角标。 */
+}
+.dl-tile-wrap > .dl-tile::after {
+  display: none;
+}
+
+/* 版本切换按钮：右下角纯图标（无按钮底）。点一下切到下一个变体，
+   走到末尾回到第一个，循环切换。图标为双向切换箭头，不是刷新语义。 */
+.dl-variant-btn {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+.dl-variant-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.dl-variant-btn:hover,
+.dl-variant-btn:focus-visible {
+  color: var(--accent);
+}
+.dl-variant-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.dl-variant-btn:active {
+  transform: scale(0.88);
+}
+
+/* 变体菜单已降级为隐藏 i18n 文本源：选项 span 提供副标/气泡的多语言文案，
+   JS 读取后同步到主卡；不再渲染下拉浮层。 */
+.dl-variants {
+  display: none;
 }
 
 .dl-group {
@@ -2100,6 +2171,44 @@ html[data-theme="dark"] .author-tools li a {
   transform: translateY(-2px);
 }
 
+/* 下载卡 hover 说明：文案放在卡片内 span（走 data-i18n 切换），
+   浮层节点由 main.js 挂到 document.body。
+   ⚠ 不能把气泡放卡片内：.dl-groups 的 gsap 入场 transform 创建层叠上下文，
+   把整组困在 section(dl) 的 z-index:1，卡片内气泡永远盖不过 sticky 顶栏(20)。
+   挂 body 与顶栏同级，浮层 z-index 才能生效。 */
+.dl-tip-float {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  max-width: min(280px, 70vw);
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--ink) 16%, transparent);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
+  pointer-events: none;
+}
+.dl-tip-float.is-on {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+/* 文本源：留在卡片里只为 i18n 切换与 JS 读取，不参与渲染 */
+.dl-tile .dl-tip {
+  display: none;
+}
+
 .dl-tile__ico {
   display: block;
   width: 34px;
@@ -2132,6 +2241,8 @@ html[data-theme="dark"] .author-tools li a {
   background: color-mix(in srgb, var(--accent) 7%, var(--card));
 }
 
+/* 当前设备徽标：顶栏通栏横条（用户要求恢复原始样式）。
+   徽标贴卡片顶沿内侧、通栏铺满，底部两角跟随瓦片圆角。 */
 .dl-badge {
   position: absolute;
   top: 0;
@@ -2424,9 +2535,12 @@ html[data-theme="dark"] .dl-badge {
   .dl-row {
     flex-wrap: wrap;
   }
-  .dl-tile {
+  .dl-tile,
+  .dl-tile-wrap {
     flex: 0 0 calc(50% - 7px);
     min-width: 0;
+  }
+  .dl-tile {
     min-height: 152px;
   }
   .foot {

@@ -752,7 +752,9 @@
       }
     }
 
-    if (tileKey) { mark('.dl-tile[data-dl="' + tileKey + '"]', "tile"); }
+    // 徽标锚在平台卡本身的 data-base-dl；切换版本后主卡 data-dl 会变，
+    // 不能拿 data-dl 找，否则切到便携版就找不到「当前设备」卡了。
+    if (tileKey) { mark('.dl-tile[data-base-dl="' + tileKey + '"]', "tile"); }
     if (navKey) { mark('.nav-dl__item[data-dl="' + navKey + '"]', "nav"); }
   }
 
@@ -1184,7 +1186,12 @@
   /* ---------- name tokens ---------- */
   const TOKEN_RE = /[一-鿿]+|[A-Za-z]+|\d+|[^A-Za-z0-9一-鿿]/g;
   const SEP_RE = /^[^A-Za-z0-9一-鿿]+$/;
-  const RAW_NAME = "示例贴纸-行走循环 高清_v3";
+  // 命名演示示例名随界面语言切换：中文用中文示例，英文用等价的英文示例。
+  // 切语言时重置 tokens / 输入框 / 路径里的 {name} 芯片，避免英文界面留中文示例。
+  const RAW_NAME_ZH = "示例贴纸-行走循环 高清_v3";
+  const RAW_NAME_EN = "Sticker-Walk Cycle HD_v3";
+  const RAW_NAME = RAW_NAME_ZH;
+  function rawNameForLang () { return isEn() ? RAW_NAME_EN : RAW_NAME_ZH; }
   let tokens = [];
 
   function tokenize(name) {
@@ -1300,8 +1307,23 @@
     refreshNameChip();
   }
 
+  /** 按当前语言重建命名演示：示例名、分词 chips、输入框与路径 {name} 芯片 */
+  function applyNameDemoLang () {
+    const raw = rawNameForLang();
+    if (nameInput) nameInput.value = raw;
+    tokens = tokenize(raw);
+    tokens.forEach(function (t) {
+      if (t.sep) t.on = false;
+    });
+    paintTokens();
+    // 第二套路径预览（.path-demo）的 paint 是闭包，从 nameInput 读值；
+    // 不能用 dispatchEvent('input')——那会走 nameInput 的监听把分词全设为 on，
+    // 破坏「分隔符默认取消」的演示态。收集 painters 直接重绘。
+    pathDemoPainters.forEach(function (paint) { paint(); });
+  }
+
   if (tokenRow) {
-    tokens = tokenize(RAW_NAME);
+    tokens = tokenize(rawNameForLang());
     tokens.forEach(function (t) {
       if (t.sep) t.on = false;
     });
@@ -1372,6 +1394,7 @@
   }
 
   /* CEP 两组路径各用自己的上下文与模板；修改一侧不触碰另一侧。 */
+  const pathDemoPainters = [];
   const pathDemoContexts = {
     seq: { srcPath: "D:/Projects/StickerPack", src: "StickerPack", srcName: "Logo_Loop", name: "Logo_Loop", type: "Comp", parent: "D:/Projects", date: "20261117" },
     output: { srcPath: "D:/Projects/StickerPack/Logo_Loop", src: "Logo_Loop", srcName: "Logo_Loop", name: "Logo_Loop", type: "Comp", parent: "D:/Projects/StickerPack", date: "20261117" },
@@ -1423,6 +1446,7 @@
     input.addEventListener("input", paint);
     if (nameInput) nameInput.addEventListener("input", paint);
     if (tokenRow) tokenRow.addEventListener("click", paint);
+    pathDemoPainters.push(paint);
     paint();
   });
 
@@ -1829,6 +1853,8 @@
       notes: typeof rel.body === "string" ? rel.body : "",
       assets: {
         win: pick([/win-x64\.exe$/i, /win-x64\.zip$/i]),
+        winPortableExe: pick([/win-portable-x64\.exe$/i]),
+        winPortableZip: pick([/win-portable-x64\.zip$/i]),
         macArm: pick([/mac-arm64\.pkg$/i, /arm64.*\.dmg$/i]),
         macX64: pick([/mac-x64\.pkg$/i]),
         linux: pick([/linux-x64\.AppImage$/i, /linux-x64\.tar\.gz$/i])
@@ -1837,6 +1863,9 @@
     };
   }
 
+  /* 实时资产链接（按 data-dl 键）：切换版本时用它刷新主卡 href，
+     避免 API 已拉取过一遍后再切换时主卡停留在旧链接。 */
+  var liveDownloadMap = {};
   function applyLiveDownloads(releases) {
     if (!releases || !releases.length) return;
     renderRelBoard(releases);
@@ -1845,10 +1874,13 @@
     var a0 = releases[0].assets || {};
     var map = {
       win: a0.win && a0.win.url,
+      winPortableExe: a0.winPortableExe && a0.winPortableExe.url,
+      winPortableZip: a0.winPortableZip && a0.winPortableZip.url,
       macArm: a0.macArm && a0.macArm.url,
       macX64: a0.macX64 && a0.macX64.url,
       linux: a0.linux && a0.linux.url
     };
+    liveDownloadMap = map;
     document.querySelectorAll("a[data-dl]").forEach(function (a) {
       var url = map[a.getAttribute("data-dl")];
       if (url) a.href = url;
@@ -2595,6 +2627,8 @@
   // 全部走 tRel() 渲染那一刻的语言。data-i18n 只改带标记的节点，管不到这里，
   // 不重渲的话切到英文后面板会留一整块中文。
     if (relReleases.length) renderRelBoard(relReleases);
+    // 命名演示的示例名/分词是 JS 生成的，不走 data-i18n，切语言需整块重绘
+    if (typeof applyNameDemoLang === "function") applyNameDemoLang();
   });
 
   /* ---------- 微交互：滚动进度 / 磁吸 / 倾斜 / 火花 ---------- */
@@ -3615,6 +3649,137 @@ function setupLineageDots() {
       if (btn) btn.focus();
     });
   }
+
+  /* 下载卡 hover 说明：浮层挂 body，脱离 .dl-groups 的 gsap transform 层叠上下文。
+     文本源留在卡片内的 .dl-tip span（i18n 会随语言改写），浮层每次显示前读取一次，
+     切语言后若正在 hover，跟随 is:lang-change 重绘。 */
+  function setupDownloadTips() {
+    var tiles = Array.prototype.slice.call(document.querySelectorAll(".dl-tile .dl-tip"));
+    if (!tiles.length) return;
+    var float = document.createElement("div");
+    float.className = "dl-tip-float";
+    float.setAttribute("role", "tooltip");
+    document.body.appendChild(float);
+    var active = null;
+
+    function place() {
+      if (!active) return;
+      float.textContent = active.textContent;
+      var r = active.parentElement.getBoundingClientRect();
+      var h = float.offsetHeight;
+      var w = float.offsetWidth;
+      // 垂直：优先卡片上方；上方空间不足（顶栏遮挡）则翻到下方
+      var top = r.top - 10 - h;
+      if (top < 76) top = r.bottom + 10;
+      // 水平：以卡片中心对齐，两轴 clamp 到视口内
+      var left = r.left + r.width / 2 - w / 2;
+      left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+      float.style.left = left + "px";
+      float.style.top = Math.max(8, Math.min(top, window.innerHeight - h - 8)) + "px";
+    }
+    function show(tip) {
+      active = tip;
+      place();
+      // ScrollTrigger 入场 transform 可能仍在收尾，下一帧再定位一次避免浮层错位
+      requestAnimationFrame(function () { if (active === tip) place(); });
+      float.classList.add("is-on");
+    }
+    function hide(tip) {
+      if (tip && tip !== active) return;
+      active = null;
+      float.classList.remove("is-on");
+    }
+    tiles.forEach(function (tip) {
+      var tile = tip.parentElement;
+      tile.addEventListener("mouseenter", function () { show(tip); });
+      tile.addEventListener("mouseleave", function () { hide(tip); });
+      tile.addEventListener("focus", function () { show(tip); });
+      tile.addEventListener("blur", function () { hide(tip); });
+    });
+    document.addEventListener("is:lang-applied", function () { if (active) place(); });
+    window.addEventListener("scroll", function () { if (active) place(); }, { passive: true });
+    window.addEventListener("resize", function () { if (active) place(); });
+    document.addEventListener("is:tip-hide", function () { hide(); });
+  }
+  setupDownloadTips();
+
+  /* 桌面瓦片版本轮询：右下角循环按钮，点一下切到下一个变体，末尾回到第一个。
+     切换只改主卡的版本/链接/副标/气泡，不下载、不导航；下载发生在点击主卡时。
+     菜单 DOM 保留为隐藏的 i18n 文本源（.dl-variants[data-source]），
+     选项 span 提供多语言文案，JS 读取后同步到主卡。 */
+  function setupDownloadVariants() {
+    var wraps = Array.prototype.slice.call(document.querySelectorAll(".dl-tile-wrap"));
+    if (!wraps.length) return;
+
+    // 文案源来自隐藏菜单项 span（i18n 已按 data-i18n 切换），
+    // 同步到主卡的副标与气泡 data-i18n，语言再切也能跟随。
+    function syncText(w, variant) {
+      var tile = w.querySelector(".dl-tile");
+      if (!tile || !variant) return;
+      var sub = tile.querySelector(".dl-tile__sub");
+      var tip = tile.querySelector(".dl-tip");
+      var srcSub = variant.querySelector(".dl-var__sub");
+      var srcTip = variant.querySelector(".dl-tip");
+      if (sub && srcSub) {
+        sub.textContent = srcSub.textContent;
+        var sk = srcSub.getAttribute("data-i18n");
+        if (sk) sub.setAttribute("data-i18n", sk);
+      }
+      if (tip && srcTip) {
+        tip.textContent = srcTip.textContent;
+        var tk = srcTip.getAttribute("data-i18n");
+        if (tk) tip.setAttribute("data-i18n", tk);
+      }
+    }
+
+    function applyVariant(w, variant) {
+      var key = variant.getAttribute("data-variant");
+      if (!key) return;
+      var tile = w.querySelector(".dl-tile");
+      if (tile) {
+        tile.setAttribute("data-dl", key);
+        var url = liveDownloadMap[key] || variant.getAttribute("data-href");
+        if (url) tile.href = url;
+      }
+      w.setAttribute("data-selected", key);
+      w.querySelectorAll(".dl-var").forEach(function (v) {
+        var on = v === variant;
+        v.classList.toggle("is-active", on);
+        v.setAttribute("aria-checked", on ? "true" : "false");
+      });
+      syncText(w, variant);
+      document.dispatchEvent(new CustomEvent("is:tip-hide"));
+    }
+
+    function cycle(w) {
+      var vars = Array.prototype.slice.call(w.querySelectorAll(".dl-var"));
+      if (!vars.length) return;
+      var sel = w.getAttribute("data-selected");
+      var idx = -1;
+      for (var i = 0; i < vars.length; i++) {
+        if (vars[i].getAttribute("data-variant") === sel) { idx = i; break; }
+      }
+      applyVariant(w, vars[(idx + 1) % vars.length]);
+    }
+
+    wraps.forEach(function (w) {
+      var btn = w.querySelector(".dl-variant-btn");
+      if (!btn) return;
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        cycle(w);
+      });
+    });
+    document.addEventListener("is:lang-applied", function () {
+      wraps.forEach(function (w) {
+        var sel = w.getAttribute("data-selected");
+        var v = w.querySelector('.dl-var[data-variant="' + sel + '"]');
+        if (v) syncText(w, v);
+      });
+    });
+  }
+  setupDownloadVariants();
 
   setupNavCap();
   setupMicro();
