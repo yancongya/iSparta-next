@@ -147,6 +147,75 @@
     font-size: var(--is-fs-md);
   }
 
+  // ---- 工具栏配置：一行并排的图标按钮，视觉沿用 .ib-rail__btn。
+  //      启用 = 顶栏同款「点亮」态（accent 实色，见 .ib-rail__btn.is-active）；隐藏 = 灰色半透明 ----
+  .gs-toolbar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--is-s-1);
+    padding: var(--is-s-1);
+    border: 1px solid var(--is-border);
+    border-radius: var(--is-r-md);
+    background: var(--is-inset);
+  }
+
+  .gs-toolbar__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: var(--is-r-sm);
+    // 启用态：与顶栏 is-active 同一套 accent 配色
+    background: var(--is-accent-dim);
+    color: var(--is-accent);
+    box-shadow: inset 0 0 0 1px var(--is-border-hi);
+    cursor: grab;
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: color var(--is-dur-fast) var(--is-ease-std),
+      background-color var(--is-dur-fast) var(--is-ease-std),
+      box-shadow var(--is-dur-fast) var(--is-ease-std),
+      opacity var(--is-dur-fast) var(--is-ease-std);
+
+    &:focus { outline: none; box-shadow: inset 0 0 0 1px var(--is-border-hi); }
+    &:focus-visible { outline: none; box-shadow: var(--is-focus); }
+    &:hover { background: var(--is-accent-soft); color: var(--is-accent); }
+
+    // 已隐藏：回到普通未点亮按钮的灰色，再压一层透明度区分「点一下恢复」
+    &.is-off {
+      background: transparent;
+      color: var(--is-text-3);
+      box-shadow: inset 0 0 0 1px var(--is-border);
+      opacity: 0.45;
+      &:hover { background: var(--is-inset); color: var(--is-text-2); opacity: 0.8; }
+    }
+
+    &.is-dragging { opacity: 0.3; cursor: grabbing; }
+    &.is-over { box-shadow: inset 0 0 0 2px var(--is-accent); }
+  }
+
+  .gs-toolbar__sep {
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 var(--is-s-2);
+    background: var(--is-border);
+  }
+
+  // 「恢复默认」是动作不是开关：不走点亮态，与普通工具按钮同灰
+  .gs-toolbar__reset {
+    background: transparent;
+    color: var(--is-text-3);
+    box-shadow: none;
+    cursor: pointer;
+    &:hover { background: var(--is-accent-soft); color: var(--is-accent); }
+  }
+
   // 工具链完整性诊断卡片（只读）
   .gs-integrity {
     padding: var(--is-s-3);

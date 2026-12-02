@@ -26,10 +26,11 @@
              不能为了塞进框内复制两份；所以定位偏移由 shell.scss 的
              .ib-import__acts 手工补上面板那层外边距。 -->
       <div class="ib-import__panel">
-        <!-- 空态工具按钮：视图切换（仅 CEP）/ 使用引导 / 设置；主题切换仅桌面显示 -->
+        <!-- 空态工具按钮：视图切换（仅 CEP）/ 使用引导 / 设置；主题切换仅桌面显示。
+             显隐与有任务态顶栏共用 toolbar.layout，避免关掉后空态仍显示 -->
         <div class="ib-import__acts">
           <button
-            v-if="supportsCompImport"
+            v-if="supportsCompImport && toolEnabled('view')"
             type="button"
             class="ib-iconbtn"
             :class="{ 'is-active': compTreeOpen }"
@@ -38,14 +39,14 @@
           >
             <is-icon :name="compTreeOpen ? 'list' : 'layers'" />
           </button>
-          <button type="button" class="ib-iconbtn" :title="$t('obOpenGuide') || '使用引导'" @click="openOnboarding">
+          <button v-if="toolEnabled('help')" type="button" class="ib-iconbtn" :title="$t('obOpenGuide') || '使用引导'" @click="openOnboarding">
             <is-icon name="question" />
           </button>
           <button type="button" class="ib-iconbtn" :title="$t('defaultSetting')" @click="openGlobalSetting">
             <is-icon name="settings" />
             <span v-if="updateBadge" class="ib-rail__badge" aria-hidden="true" />
           </button>
-          <button v-if="!supportsCompImport" type="button" class="ib-iconbtn" :title="themeTitle" @click="toggleTheme">
+          <button v-if="!supportsCompImport && toolEnabled('theme')" type="button" class="ib-iconbtn" :title="themeTitle" @click="toggleTheme">
             <is-icon :name="theme === 'dark' ? 'sun' : 'moon'" />
           </button>
         </div>
@@ -111,158 +112,191 @@
         class="ib-rail"
         :class="{ 'is-resizing': resizing }"
       >
-        <!-- CEP 顶栏左侧 logo：点击跳落地页（openExternal 内部走 cep.util） -->
-        <button
-          v-if="supportsCompImport"
-          type="button"
-          class="ib-rail__brand"
-          :title="appName"
-          @click="openLanding"
-        >
-          <span class="ib-rail__brand-mark" aria-hidden="true">
-            <img class="ib-rail__logo-static" src="icons/icon-brand.svg" width="18" height="18" alt="" decoding="async" />
-            <img class="ib-rail__logo-anim" src="isparta-next-media-state-cycle-loop.svg" width="18" height="18" alt="" decoding="async" />
-          </span>
-          <span class="ib-rail__brand-text">{{ appName }}</span>
-          <span class="ib-rail__brand-ver mono">{{ appVersion }}</span>
-        </button>
-
-        <!-- 使用引导：随时可重新调起（首启已自动弹过也能再打开） -->
-        <button
-          type="button"
-          class="ib-rail__btn ib-rail__btn--help"
-          :title="$t('obOpenGuide')"
-          @click="openOnboarding"
-        >
-          <is-icon name="question" size="sm" />
-        </button>
-
-        <!-- 视图切换：单按钮，图标跟当前模式走（任务列表 list ↔ 合成树 layers） -->
-        <button
-          v-if="supportsCompImport"
-          type="button"
-          class="ib-rail__btn ib-rail__btn--layers"
-          :class="{ 'is-active': compTreeOpen }"
-          :title="compTreeOpen ? $t('inputItems') : $t('compTreeOpen')"
-          @click="toggleView"
-        >
-          <is-icon :name="compTreeOpen ? 'list' : 'layers'" size="sm" />
-        </button>
-
-        <!-- 手动刷新合成列表：替代原每 60 s 轮询 + 面板恢复可见即刷新 -->
-        <button
-          v-if="supportsCompImport"
-          type="button"
-          class="ib-rail__btn ib-rail__btn--refresh"
-          :class="{ 'is-spinning': refreshingComps }"
-          :disabled="refreshingComps"
-          :title="$t('refreshCompsTip')"
-          @click="onRefreshComps"
-        >
-          <is-icon name="refresh" size="sm" />
-        </button>
-
-        <button v-if="!supportsCompImport" type="button" class="ib-rail__btn ib-rail__btn--theme" :title="themeTitle" @click="toggleTheme">
-          <is-icon :name="theme === 'dark' ? 'sun' : 'moon'" size="sm" />
-        </button>
-
-        <div v-if="!supportsCompImport" class="ib-rail__lang">
+        <!-- 工具按钮：顺序与显隐来自 toolbarRegistry（所配即所见，与全局设置「工具栏」区块同源）。
+             每个分支保留原有 class / title / 事件，只改外层分发。 -->
+        <template v-for="id in railOrder">
+          <!-- CEP 顶栏左侧 logo：点击跳落地页（openExternal 内部走 cep.util） -->
           <button
+            v-if="id === 'brand'"
+            :key="id"
             type="button"
-            class="ib-rail__btn ib-rail__btn--lang"
-            :title="$t('language') + '：' + currentLangLabel"
-            @click="langOpen = !langOpen"
+            class="ib-rail__brand"
+            :title="appName"
+            @click="openLanding"
           >
-            <is-icon name="globe" size="sm" />
+            <span class="ib-rail__brand-mark" aria-hidden="true">
+              <img class="ib-rail__logo-static" src="icons/icon-brand.svg" width="18" height="18" alt="" decoding="async" />
+              <img class="ib-rail__logo-anim" src="isparta-next-media-state-cycle-loop.svg" width="18" height="18" alt="" decoding="async" />
+            </span>
+            <span class="ib-rail__brand-text">{{ appName }}</span>
+            <span class="ib-rail__brand-ver mono">{{ appVersion }}</span>
           </button>
-          <transition name="is-fade">
-            <div v-if="langOpen" class="ib-rail__pop" @mouseleave="langOpen = false">
-              <button
-                v-for="l in languages"
-                :key="l.value"
-                type="button"
-                class="ib-rail__opt"
-                :class="{ 'is-on': l.value === locale }"
-                @click="pickLanguage(l.value)"
-              >{{ l.label }}</button>
-            </div>
-          </transition>
-        </div>
 
-        <button type="button" class="ib-rail__btn ib-rail__btn--settings" :title="$t('defaultSetting')" @click="openGlobalSetting">
-          <is-icon name="settings" size="sm" />
-          <span v-if="updateBadge" class="ib-rail__badge" aria-hidden="true" />
-        </button>
+          <!-- 使用引导：随时可重新调起（首启已自动弹过也能再打开） -->
+          <button
+            v-else-if="id === 'help'"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--help"
+            :title="$t('obOpenGuide')"
+            @click="openOnboarding"
+          >
+            <is-icon name="question" size="sm" />
+          </button>
 
-        <!-- 默认复制文件；按住 Alt 悬停后点击可打开输出目录 -->
-        <button
-          type="button"
-          class="ib-rail__btn ib-rail__btn--output"
-          :title="outputActionTitle"
-          :aria-disabled="!selectedCompletedItems.length ? 'true' : 'false'"
-          :class="{ 'is-disabled': !selectedCompletedItems.length }"
-          @mouseenter="outputActionHover = true"
-          @mouseleave="outputActionHover = false"
-          @click="onOutputActionClick"
-        >
-          <is-icon :name="isOutputFolderMode ? 'folder-open' : 'clipboard'" size="sm" />
-        </button>
+          <!-- 视图切换：单按钮，图标跟当前模式走（任务列表 list ↔ 合成树 layers） -->
+          <button
+            v-else-if="id === 'view'"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--layers"
+            :class="{ 'is-active': compTreeOpen }"
+            :title="compTreeOpen ? $t('inputItems') : $t('compTreeOpen')"
+            @click="toggleView"
+          >
+            <is-icon :name="compTreeOpen ? 'list' : 'layers'" size="sm" />
+          </button>
 
-        <!-- 删除所选任务：仅桌面文件任务；CEP 任务=合成列表，删除会清空且无意义 -->
-        <button
-          v-if="!supportsCompImport"
-          type="button"
-          class="ib-rail__btn ib-rail__btn--danger"
-          :title="$t('shortcutDelete')"
-          :disabled="isLocked || !selectedCount"
-          @click="onDeleteSelected"
-        >
-          <is-icon name="trash" size="sm" />
-          <span v-if="selectedCount" class="ib-rail__count" aria-hidden="true">{{ selectedCount }}</span>
-        </button>
+          <!-- 手动刷新合成列表：替代原每 60 s 轮询 + 面板恢复可见即刷新 -->
+          <button
+            v-else-if="id === 'refresh'"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--refresh"
+            :class="{ 'is-spinning': refreshingComps }"
+            :disabled="refreshingComps"
+            :title="$t('refreshCompsTip')"
+            @click="onRefreshComps"
+          >
+            <is-icon name="refresh" size="sm" />
+          </button>
 
-        <!-- CEP 多选：显式批量输出设置入口。与右端「展开输出设置」箭头指向同一个
-             setting 组件；箭头是 toggle，这里只打开不关闭，且全程不碰选中态 -->
-        <button
-          v-if="supportsCompImport && selectedCount > 1"
-          type="button"
-          class="ib-rail__btn ib-rail__btn--batch"
-          :class="{ 'is-active': settingsDialogOpen }"
-          :title="$t('batchOutputSetting', { n: selectedCount })"
-          :disabled="isLocked"
-          @click="openSettingsWindow"
-        >
-          <is-icon name="sliders" size="sm" />
-          <span class="ib-rail__count" aria-hidden="true">{{ selectedCount }}</span>
-        </button>
+          <button
+            v-else-if="id === 'theme'"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--theme"
+            :title="themeTitle"
+            @click="toggleTheme"
+          >
+            <is-icon :name="theme === 'dark' ? 'sun' : 'moon'" size="sm" />
+          </button>
 
-        <!-- 运行日志：未读时右上角亮小点，warn/error 才计数，普通 info 不打扰 -->
-        <button
-          type="button"
-          class="ib-rail__btn ib-rail__btn--log"
-          :class="{ 'is-active': logOpen }"
-          :title="$t('logTip')"
-          @click="logOpen = true"
-        >
-          <is-icon name="terminal" size="sm" />
-          <span v-if="logUnread" class="ib-rail__badge" aria-hidden="true" />
-          <span class="is-sr-only" aria-live="polite">{{ logUnread }}</span>
-        </button>
+          <div v-else-if="id === 'lang'" :key="id" class="ib-rail__lang">
+            <button
+              type="button"
+              class="ib-rail__btn ib-rail__btn--lang"
+              :title="$t('language') + '：' + currentLangLabel"
+              @click="langOpen = !langOpen"
+            >
+              <is-icon name="globe" size="sm" />
+            </button>
+            <transition name="is-fade">
+              <div v-if="langOpen" class="ib-rail__pop" @mouseleave="langOpen = false">
+                <button
+                  v-for="l in languages"
+                  :key="l.value"
+                  type="button"
+                  class="ib-rail__opt"
+                  :class="{ 'is-on': l.value === locale }"
+                  @click="pickLanguage(l.value)"
+                >{{ l.label }}</button>
+              </div>
+            </transition>
+          </div>
 
-        <div
-          class="ib-rail__grip"
-          :title="$t('resizeHint')"
-          @mousedown="startResize"
-        ></div>
+          <button
+            v-else-if="id === 'settings'"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--settings"
+            :title="$t('defaultSetting')"
+            @click="openGlobalSetting"
+          >
+            <is-icon name="settings" size="sm" />
+            <span v-if="updateBadge" class="ib-rail__badge" aria-hidden="true" />
+          </button>
 
-        <button
-          type="button"
-          class="ib-rail__btn ib-rail__btn--end"
-          :title="(supportsCompImport ? settingsDialogOpen : settingsOpen) ? $t('foldSettings') : $t('expandSettings')"
-          @click="toggleSettings"
-        >
-          <is-icon :name="(supportsCompImport ? settingsDialogOpen : settingsOpen) ? 'chevron-right' : 'chevron-left'" size="sm" />
-        </button>
+          <!-- CEP 多选：显式批量输出设置入口。与右端「展开输出设置」箭头指向同一个
+               setting 组件；箭头是 toggle，这里只打开不关闭，且全程不碰选中态 -->
+          <button
+            v-else-if="id === 'batch' && selectedCount > 1"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--batch"
+            :class="{ 'is-active': settingsDialogOpen }"
+            :title="$t('batchOutputSetting', { n: selectedCount })"
+            :disabled="isLocked"
+            @click="openSettingsWindow"
+          >
+            <is-icon name="sliders" size="sm" />
+            <span class="ib-rail__count" aria-hidden="true">{{ selectedCount }}</span>
+          </button>
+
+          <!-- 默认复制文件；按住 Alt 悬停后点击可打开输出目录 -->
+          <button
+            v-else-if="id === 'output'"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--output"
+            :title="outputActionTitle"
+            :aria-disabled="!selectedCompletedItems.length ? 'true' : 'false'"
+            :class="{ 'is-disabled': !selectedCompletedItems.length }"
+            @mouseenter="outputActionHover = true"
+            @mouseleave="outputActionHover = false"
+            @click="onOutputActionClick"
+          >
+            <is-icon :name="isOutputFolderMode ? 'folder-open' : 'clipboard'" size="sm" />
+          </button>
+
+          <!-- 删除所选任务：仅桌面文件任务；CEP 任务=合成列表，删除会清空且无意义 -->
+          <button
+            v-else-if="id === 'delete'"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--danger"
+            :title="$t('shortcutDelete')"
+            :disabled="isLocked || !selectedCount"
+            @click="onDeleteSelected"
+          >
+            <is-icon name="trash" size="sm" />
+            <span v-if="selectedCount" class="ib-rail__count" aria-hidden="true">{{ selectedCount }}</span>
+          </button>
+
+          <!-- 运行日志：未读时右上角亮小点，warn/error 才计数，普通 info 不打扰 -->
+          <button
+            v-else-if="id === 'log'"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--log"
+            :class="{ 'is-active': logOpen }"
+            :title="$t('logTip')"
+            @click="logOpen = true"
+          >
+            <is-icon name="terminal" size="sm" />
+            <span v-if="logUnread" class="ib-rail__badge" aria-hidden="true" />
+            <span class="is-sr-only" aria-live="polite">{{ logUnread }}</span>
+          </button>
+
+          <div
+            v-else-if="id === 'grip'"
+            :key="id"
+            class="ib-rail__grip"
+            :title="$t('resizeHint')"
+            @mousedown="startResize"
+          ></div>
+
+          <button
+            v-else-if="id === 'fold'"
+            :key="id"
+            type="button"
+            class="ib-rail__btn ib-rail__btn--end"
+            :title="(supportsCompImport ? settingsDialogOpen : settingsOpen) ? $t('foldSettings') : $t('expandSettings')"
+            @click="toggleSettings"
+          >
+            <is-icon :name="(supportsCompImport ? settingsDialogOpen : settingsOpen) ? 'chevron-right' : 'chevron-left'" size="sm" />
+          </button>
+        </template>
       </div>
 
       <!-- 右侧：输出设置 -->
@@ -363,6 +397,7 @@ import { APP_NAME, APP_VERSION } from '../../brand'
 import updateService from '../../util/updateService'
 import hostAdapter, { getSourceAdapter } from '../../util/host-env'
 import CompTree from '../../components/compTree/compTree.vue'
+import { renderOrder, loadToolbarLayout } from '../../util/toolbarRegistry'
 import { LANDING_URL } from '../../brand'
 // 顶栏「?」调起首启引导；落地页外链保留在引导末页（§5.1）
 import * as onboarding from '../onboarding/state'
@@ -433,6 +468,8 @@ export default {
       settingsDialogOpen: false,
       // 顶栏「刷新」进行中：按钮转圈 + 防重复点击
       refreshingComps: false,
+      // 工具栏显隐 / 顺序（storage `toolbar.layout`）；全局设置保存后由事件刷新
+      toolbarLayout: loadToolbarLayout(),
       // CEP 输出设置覆盖层：全部设置一页（早期面板）偏好
       settingAllInOne: false,
       outputActionHover: false,
@@ -469,6 +506,17 @@ export default {
     },
     supportsCompImport () {
       return !!hostAdapter.supportsCompImport
+    },
+    /** 顶栏 / 中栏实际渲染的按钮 id 序列：宿主分流 + 用户显隐 + 用户顺序，唯一来源 toolbarRegistry */
+    railOrder () {
+      const host = this.supportsCompImport ? 'cep' : 'desktop'
+      const ids = renderOrder(this.toolbarLayout, host)
+      const enabled = (this.toolbarLayout && this.toolbarLayout.enabled) || {}
+      return ids.filter((id) => enabled[id] !== false)
+    },
+    toolEnabled (id) {
+      const enabled = (this.toolbarLayout && this.toolbarLayout.enabled) || {}
+      return enabled[id] !== false
     },
     updateState () {
       return updateService.getUpdateState()
@@ -581,6 +629,8 @@ export default {
     if (this.$root && this.$root.eventBus) {
       this.$root.eventBus.$on('open-task-setting', this.onOpenTaskSetting)
       this.$root.eventBus.$on('task-setting-started', this.onTaskSettingStarted)
+      // 全局设置里改了工具栏显隐 / 顺序：重读 storage，立即反映到顶栏
+      this.$root.eventBus.$on('toolbar-layout-changed', this.onToolbarLayoutChanged)
     }
     // CEP：任务条默认就是合成列表（不依赖先勾选）。
     // 合成列表只在挂载时读一次，之后由顶栏「刷新」按钮手动同步（原每 60 s 轮询 +
@@ -610,6 +660,7 @@ export default {
     if (this.$root && this.$root.eventBus) {
       this.$root.eventBus.$off('open-task-setting', this.onOpenTaskSetting)
       this.$root.eventBus.$off('task-setting-started', this.onTaskSettingStarted)
+      this.$root.eventBus.$off('toolbar-layout-changed', this.onToolbarLayoutChanged)
     }
     if (this._updateTimer) { clearTimeout(this._updateTimer); this._updateTimer = null }
     if (this._unsubTheme) this._unsubTheme()
@@ -771,6 +822,9 @@ export default {
     },
     toggleTheme () {
       ThemeManager.toggle()
+    },
+    onToolbarLayoutChanged () {
+      this.toolbarLayout = loadToolbarLayout()
     },
     toggleSettings () {
       // CEP：展开 = 铺满屏的输出设置覆盖层（侧栏在小屏无意义）

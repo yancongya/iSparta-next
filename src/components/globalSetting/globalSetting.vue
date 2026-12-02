@@ -90,6 +90,35 @@
           </div>
           <em class="hint">{{ $t('configStorageHint') }}</em>
         </is-form-item>
+
+        <!-- 工具栏：与顶栏 / 中栏同一份注册表（toolbarRegistry）。按钮并排、视觉沿用 ib-rail__btn，
+             点一下切换显隐（半透明 = 已隐藏），拖拽换顺序。固定项不进列表，数据层也不认关闭 -->
+        <is-form-item :label="$t('toolbarSetting')">
+          <div class="gs-toolbar">
+            <button
+              v-for="(it, idx) in toolbarItems"
+              :key="it.id"
+              type="button"
+              class="gs-toolbar__btn"
+              :class="{ 'is-off': toolbarEnabled[it.id] === false, 'is-dragging': toolbarDragIdx === idx, 'is-over': toolbarOverIdx === idx && toolbarDragIdx !== idx }"
+              :title="$t(it.labelKey || it.titleKey)"
+              draggable="true"
+              @dragstart="onToolbarDragStart(idx, $event)"
+              @dragover.prevent="toolbarOverIdx = idx"
+              @dragleave="toolbarOverIdx = -1"
+              @drop.prevent="onToolbarDrop(idx)"
+              @dragend="onToolbarDragEnd"
+              @click="onToolbarToggle(it.id, toolbarEnabled[it.id] === false)"
+            >
+              <is-icon :name="it.icon" size="sm" />
+            </button>
+            <span class="gs-toolbar__sep" aria-hidden="true"></span>
+            <button type="button" class="gs-toolbar__btn gs-toolbar__reset" :title="$t('toolbarReset')" @click="resetToolbarLayout">
+              <is-icon name="refresh" size="sm" />
+            </button>
+          </div>
+          <em class="hint">{{ $t('toolbarSettingHint') }}</em>
+        </is-form-item>
         </div><!-- /常规 -->
 
         <!-- 压缩 -->
@@ -455,6 +484,7 @@ import {
 } from '../../util/globalPrefs'
 import QualityRetrySliders from '../../ui-next/components/QualityRetrySliders.vue'
 import { openReleaseNotes } from '../../ui-next/releaseNotesDialog'
+import { configurableItems, loadToolbarLayout, saveToolbarLayout, normalizeToolbarLayout } from '../../util/toolbarRegistry'
 
 const DEFAULT_SIZE_LIMIT = {
   enabled: true,
@@ -491,6 +521,10 @@ export default {
       dialogFormVisible: false,
       sizeDraft: null,
       themeMode: ThemeManager.getMode(),
+      // 工具栏显隐 / 顺序：独立 storage 键 toolbar.layout，改动即时保存（不进「确定」按钮）
+      toolbarLayout: loadToolbarLayout(),
+      toolbarDragIdx: -1,
+      toolbarOverIdx: -1,
       // 输出路径预设：与输出设置面板共享同一份 storage 键
       outputPresets: loadPresets(),
       // 序列帧目录预设：独立 storage，与产物预设隔离（仅 CEP 用）
@@ -797,6 +831,13 @@ export default {
         const valid = normalizeDebugLogPort(value, 0)
         if (valid) { this.$set(o.debugLog, 'port', valid) }
       }
+    },
+    /** 当前宿主可配置的工具按钮，按用户顺序；固定项不进列表（它们永远显示） */
+    toolbarItems () {
+      return configurableItems(this.toolbarLayout, this.isCep ? 'cep' : 'desktop')
+    },
+    toolbarEnabled () {
+      return (this.toolbarLayout && this.toolbarLayout.enabled) || {}
     }
   },
   watch: {
@@ -1088,6 +1129,50 @@ export default {
           notice.success(this.$t('debugPortChanged', { port: effective }))
         }
       })
+    },
+    // ---- 工具栏配置：独立 storage 键，改动即时落盘并通知 Home 重渲染 ----
+    commitToolbarLayout (layout) {
+      const next = normalizeToolbarLayout(layout)
+      this.toolbarLayout = next
+      saveToolbarLayout(next)
+      try { this.$root.eventBus.$emit('toolbar-layout-changed') } catch (e) { /* ignore */ }
+    },
+    // 拖放后浏览器会在同一元素补发一次 click；用一次性标记吃掉它，避免拖完顺手把按钮切了
+    onToolbarToggle (id, value) {
+      if (this._toolbarMoved) { this._toolbarMoved = false; return }
+      const enabled = Object.assign({}, this.toolbarEnabled)
+      enabled[id] = !!value
+      this.commitToolbarLayout({ order: this.toolbarLayout.order, enabled: enabled })
+    },
+    onToolbarDragStart (idx, ev) {
+      this.toolbarDragIdx = idx
+      this.toolbarOverIdx = -1
+      this._toolbarMoved = false
+      if (ev && ev.dataTransfer) {
+        ev.dataTransfer.effectAllowed = 'move'
+        try { ev.dataTransfer.setData('text/plain', String(idx)) } catch (e) { /* ignore */ }
+      }
+    },
+    onToolbarDrop (idx) {
+      const from = this.toolbarDragIdx
+      this.toolbarDragIdx = -1
+      this.toolbarOverIdx = -1
+      if (from < 0 || from === idx) return
+      this._toolbarMoved = true
+      // 只重排「当前宿主可见」的那一段，另一端的顺序原样保留
+      const visible = this.toolbarItems.map((it) => it.id)
+      const moved = visible.splice(from, 1)[0]
+      visible.splice(idx, 0, moved)
+      const hidden = this.toolbarLayout.order.filter((id) => visible.indexOf(id) < 0)
+      this.commitToolbarLayout({ order: visible.concat(hidden), enabled: this.toolbarEnabled })
+    },
+    onToolbarDragEnd () {
+      this.toolbarDragIdx = -1
+      this.toolbarOverIdx = -1
+    },
+    resetToolbarLayout () {
+      this.commitToolbarLayout(normalizeToolbarLayout(null))
+      notice.success(this.$t('toolbarResetDone'))
     },
     resetVarible () {
       this.setting = this.loadSetting()
