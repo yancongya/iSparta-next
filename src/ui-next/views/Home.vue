@@ -149,6 +149,19 @@
           <is-icon :name="compTreeOpen ? 'list' : 'layers'" size="sm" />
         </button>
 
+        <!-- 手动刷新合成列表：替代原每 60 s 轮询 + 面板恢复可见即刷新 -->
+        <button
+          v-if="supportsCompImport"
+          type="button"
+          class="ib-rail__btn ib-rail__btn--refresh"
+          :class="{ 'is-spinning': refreshingComps }"
+          :disabled="refreshingComps"
+          :title="$t('refreshCompsTip')"
+          @click="onRefreshComps"
+        >
+          <is-icon name="refresh" size="sm" />
+        </button>
+
         <button v-if="!supportsCompImport" type="button" class="ib-rail__btn ib-rail__btn--theme" :title="themeTitle" @click="toggleTheme">
           <is-icon :name="theme === 'dark' ? 'sun' : 'moon'" size="sm" />
         </button>
@@ -418,6 +431,8 @@ export default {
       logOpen: false,
       compTreeOpen: false,
       settingsDialogOpen: false,
+      // 顶栏「刷新」进行中：按钮转圈 + 防重复点击
+      refreshingComps: false,
       // CEP 输出设置覆盖层：全部设置一页（早期面板）偏好
       settingAllInOne: false,
       outputActionHover: false,
@@ -567,13 +582,12 @@ export default {
       this.$root.eventBus.$on('open-task-setting', this.onOpenTaskSetting)
       this.$root.eventBus.$on('task-setting-started', this.onTaskSettingStarted)
     }
-    // CEP：任务条默认就是合成列表（不依赖先勾选）
+    // CEP：任务条默认就是合成列表（不依赖先勾选）。
+    // 合成列表只在挂载时读一次，之后由顶栏「刷新」按钮手动同步（原每 60 s 轮询 +
+    // 面板恢复可见即刷新已移除：每次刷新都要遍历整棵工程树并整表重建任务，是
+    // 间歇卡顿的来源之一；AE 内新建/改名合成后需手动点刷新，见 refreshCompsTip）。
     if (this.supportsCompImport) {
       this.loadAllCompsAsTasks()
-      this._compPollTimer = window.setInterval(() => {
-        if (!this.$store.state.locked) this.loadAllCompsAsTasks()
-      }, 60 * 1000)
-      document.addEventListener('visibilitychange', this.onCompPollVisibility)
     }
     // 启动延迟自动检查：失败静默，由 updateService 写日志
     if (process.env.VUE_APP_LANDING_DEMO !== '1') {
@@ -593,8 +607,6 @@ export default {
     window.removeEventListener('keydown', this.onKeydown)
     window.removeEventListener('keyup', this.onKeyup)
     window.removeEventListener('blur', this.onWindowBlur)
-    if (this._compPollTimer) { window.clearInterval(this._compPollTimer); this._compPollTimer = null }
-    document.removeEventListener('visibilitychange', this.onCompPollVisibility)
     if (this.$root && this.$root.eventBus) {
       this.$root.eventBus.$off('open-task-setting', this.onOpenTaskSetting)
       this.$root.eventBus.$off('task-setting-started', this.onTaskSettingStarted)
@@ -624,9 +636,22 @@ export default {
         }).catch(() => {})
       } catch (e) { /* 自动开启失败不影响主界面 */ }
     },
-    onCompPollVisibility () {
-      if (this.supportsCompImport && document.visibilityState === 'visible' && !this.$store.state.locked) {
-        this.loadAllCompsAsTasks()
+    /** 顶栏「刷新」：手动重新同步 AE 当前工程的合成列表（替代原定时 / 可见性自动刷新） */
+    async onRefreshComps () {
+      if (!this.supportsCompImport) return
+      if (this.isLocked) {
+        notice.warning(this.$t('refreshCompsLocked'))
+        return
+      }
+      this.refreshingComps = true
+      try {
+        await this.loadAllCompsAsTasks()
+        if (this.compTreeOpen && this.$root && this.$root.eventBus) {
+          this.$root.eventBus.$emit('comp-tree-refresh')
+        }
+        notice.success(this.$t('refreshCompsDone'))
+      } finally {
+        this.refreshingComps = false
       }
     },
     onUpdateLater () {

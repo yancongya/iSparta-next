@@ -917,6 +917,21 @@ body.is-theme-light .ib-drop .keyboard-key {
   background: var(--is-warn-bg);
 }
 
+// 手动刷新合成列表：刷新进行中图标转圈；按钮本身沿用默认中性色
+.ib-rail__btn--refresh.is-spinning .is-icon {
+  animation: ib-rail-spin 0.8s linear infinite;
+}
+@keyframes ib-rail-spin {
+  to { transform: rotate(360deg); }
+}
+// 尊重系统「减少动态效果」：转圈改为静态半透明表示进行中
+@media (prefers-reduced-motion: reduce) {
+  .ib-rail__btn--refresh.is-spinning .is-icon {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
 .ib-rail__btn--lang {
   color: var(--is-violet);
 }
