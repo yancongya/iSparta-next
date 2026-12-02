@@ -933,44 +933,24 @@ export default {
       }
       this.compTreeOpen = false
     },
-    /**
-     * 切视图时刷新一次「上一轮失败/中止」的残留：
-     * 同步完 AE 当前合成后，让 store 复查这些任务的产物 —— 齐全的改判完成，
-     * 仍缺产物的清掉旧原因回到待处理，避免合成树/任务列表一直挂着上一次的失败。
-     */
-    refreshFailedCompTasksAfterSync () {
-      var store = this.$store
-      var run = function () {
-        try { store.dispatch('refreshFailedCompTasks') } catch (e) { /* 状态刷新失败不影响视图切换 */ }
-      }
-      var pending = this.loadAllCompsAsTasks()
-      if (pending && typeof pending.then === 'function') pending.then(run, run)
-      else run()
-    },
     /** 选中合成 → 同步为桌面「任务选中」，供右栏设置/底栏计数 */
     toggleCompTree () {
+      // 纯视图切换：不再重读 AE 工程树（重读只发生在挂载时那一次和顶栏手动刷新按钮）
       if (this.compTreeOpen) {
         this.compTreeOpen = false
-        // 切回任务列表：刷新为 AE 当前合成
-        this.refreshFailedCompTasksAfterSync()
       } else {
-        // 打开树前也刷新，两边都是实时列表
-        this.refreshFailedCompTasksAfterSync()
         this.onPickComps()
       }
     },
-    /** 视图切换：单按钮 toggle（任务列表 ↔ 合成树） */
+    /** 视图切换：单按钮 toggle（任务列表 ↔ 合成树），纯 UI 状态，不触发数据重载 */
     toggleView () {
       this.compTreeOpen = !this.compTreeOpen
       if (this.compTreeOpen) {
-        this.refreshFailedCompTasksAfterSync()
         this.$nextTick(() => {
           if (this.$root && this.$root.eventBus) {
             this.$root.eventBus.$emit('comp-tree-refresh')
           }
         })
-      } else {
-        this.refreshFailedCompTasksAfterSync()
       }
     },
     /** PAG 式：独立 OS 窗口（不撑开侧栏） */
