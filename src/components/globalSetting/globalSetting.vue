@@ -100,7 +100,7 @@
               :key="it.id"
               type="button"
               class="gs-toolbar__btn"
-              :class="{ 'is-off': toolbarEnabled[it.id] === false, 'is-dragging': toolbarDragIdx === idx, 'is-over': toolbarOverIdx === idx && toolbarDragIdx !== idx }"
+              :class="['gs-toolbar__btn--' + it.id, { 'is-off': toolbarEnabled[it.id] === false, 'is-dragging': toolbarDragIdx === idx, 'is-over': toolbarOverIdx === idx && toolbarDragIdx !== idx }]"
               :title="$t(it.labelKey || it.titleKey)"
               draggable="true"
               @dragstart="onToolbarDragStart(idx, $event)"

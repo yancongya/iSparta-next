@@ -147,8 +147,9 @@
     font-size: var(--is-fs-md);
   }
 
-  // ---- 工具栏配置：一行并排的图标按钮，视觉沿用 .ib-rail__btn。
-  //      启用 = 顶栏同款「点亮」态（accent 实色，见 .ib-rail__btn.is-active）；隐藏 = 灰色半透明 ----
+  // ---- 工具栏配置：一行并排的图标按钮，每个按钮的「异色」与顶栏同名按钮完全一致
+  //      （合成树 cool / 主题 warn / 语言 violet / 设置 accent / 日志 ok ……见 shell.scss 工具条图标异色段）。
+  //      启用 = 该按钮自己的颜色；隐藏 = 褪成灰色半透明。色值只取 tokens 语义色，不硬编码 ----
   .gs-toolbar {
     display: inline-flex;
     align-items: center;
@@ -169,34 +170,68 @@
     padding: 0;
     border: none;
     border-radius: var(--is-r-sm);
-    // 启用态：与顶栏 is-active 同一套 accent 配色
-    background: var(--is-accent-dim);
-    color: var(--is-accent);
-    box-shadow: inset 0 0 0 1px var(--is-border-hi);
+    // 基础色 = 顶栏默认按钮色；各 id 修饰类在下面覆盖
+    background: transparent;
+    color: var(--is-text-3);
     cursor: grab;
     outline: none;
     user-select: none;
     -webkit-user-select: none;
     transition: color var(--is-dur-fast) var(--is-ease-std),
       background-color var(--is-dur-fast) var(--is-ease-std),
-      box-shadow var(--is-dur-fast) var(--is-ease-std),
       opacity var(--is-dur-fast) var(--is-ease-std);
 
-    &:focus { outline: none; box-shadow: inset 0 0 0 1px var(--is-border-hi); }
+    &:focus,
     &:focus-visible { outline: none; box-shadow: var(--is-focus); }
-    &:hover { background: var(--is-accent-soft); color: var(--is-accent); }
 
-    // 已隐藏：回到普通未点亮按钮的灰色，再压一层透明度区分「点一下恢复」
+    // 已隐藏：无论本来什么色，一律褪成灰 + 半透明，表示「不在顶栏」
     &.is-off {
       background: transparent;
       color: var(--is-text-3);
-      box-shadow: inset 0 0 0 1px var(--is-border);
-      opacity: 0.45;
-      &:hover { background: var(--is-inset); color: var(--is-text-2); opacity: 0.8; }
+      opacity: 0.4;
+      &:hover { background: var(--is-inset); color: var(--is-text-2); opacity: 0.7; }
     }
 
     &.is-dragging { opacity: 0.3; cursor: grabbing; }
     &.is-over { box-shadow: inset 0 0 0 2px var(--is-accent); }
+  }
+
+  // ---- 按 id 复用顶栏异色（与 .ib-rail__btn--{name} 同 token） ----
+  .gs-toolbar__btn--help:not(.is-off) {
+    &:hover { background: var(--is-card-hi); color: var(--is-text); }
+  }
+  .gs-toolbar__btn--view:not(.is-off) {
+    color: var(--is-cool);
+    &:hover { color: var(--is-cool); background: rgba(var(--is-cool-rgb), 0.14); }
+  }
+  .gs-toolbar__btn--refresh:not(.is-off) {
+    &:hover { background: var(--is-card-hi); color: var(--is-text); }
+  }
+  .gs-toolbar__btn--theme:not(.is-off) {
+    color: var(--is-warn);
+    &:hover { color: var(--is-warn-fg); background: var(--is-warn-bg); }
+  }
+  .gs-toolbar__btn--lang:not(.is-off) {
+    color: var(--is-violet);
+    &:hover { color: var(--is-violet); background: rgba(var(--is-violet-rgb), 0.14); }
+  }
+  .gs-toolbar__btn--settings:not(.is-off) {
+    color: var(--is-accent);
+    &:hover { color: var(--is-accent); background: var(--is-accent-soft); }
+  }
+  .gs-toolbar__btn--output:not(.is-off),
+  .gs-toolbar__btn--log:not(.is-off) {
+    color: var(--is-ok);
+    &:hover { color: var(--is-ok-fg); background: var(--is-ok-bg); }
+  }
+  .gs-toolbar__btn--delete:not(.is-off) {
+    &:hover { color: var(--is-bad-fg); }
+  }
+
+  // 「恢复默认」是动作不是开关：始终中性灰
+  .gs-toolbar__reset {
+    color: var(--is-text-3);
+    &:hover { background: var(--is-card-hi); color: var(--is-text); }
   }
 
   .gs-toolbar__sep {
@@ -209,11 +244,7 @@
 
   // 「恢复默认」是动作不是开关：不走点亮态，与普通工具按钮同灰
   .gs-toolbar__reset {
-    background: transparent;
-    color: var(--is-text-3);
-    box-shadow: none;
     cursor: pointer;
-    &:hover { background: var(--is-accent-soft); color: var(--is-accent); }
   }
 
   // 工具链完整性诊断卡片（只读）
@@ -487,4 +518,10 @@ html.is-cep {
       overflow-y: auto;
     }
   }
+}
+
+// 亮色模式：cool 对面板底不够跳，与 shell.scss 顶栏同样压成 accent（规则在 .gs-dialog 之外，主题类挂在 body 上）
+.is-theme-light .gs-dialog .gs-toolbar__btn--view:not(.is-off) {
+  color: var(--is-accent);
+  &:hover { color: var(--is-accent); background: var(--is-accent-soft); }
 }
