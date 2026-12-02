@@ -64,6 +64,10 @@ export function readPngBitDepth (file) {
     // 真机无虚拟键，忽略，继续走真实文件读取
   }
   try {
+    // 首选只读 26 字节（PNG IHDR 头部）；首帧动辄十几 MB，整读会白烧内存与 IO。
+    // 桥不支持 readHead（旧版 CEP 载荷）时回退整读，行为与之前一致。
+    const head = typeof fs.readHeadSync === 'function' ? fs.readHeadSync(file, 26) : null
+    if (head && head.length >= 26) return parsePngBitDepth(head)
     const data = fs.readFileSync(file)
     return parsePngBitDepth(data && data.length >= 26 ? data.slice(0, 26) : data)
   } catch (e) {

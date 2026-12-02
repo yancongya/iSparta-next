@@ -692,6 +692,21 @@ ipcMain.on('fs:readFileSync', (event, p, enc) => {
     event.returnValue = { type: 'error', error: String(e && e.message || e) }
   }
 })
+// 只读文件头 N 字节（PNG IHDR 位深只需 26B），避免为取位深把整张首帧读进内存
+ipcMain.on('fs:readHead', (event, p, n) => {
+  let fd = -1
+  try {
+    const len = Math.max(0, Math.min(Number(n) || 26, 4096))
+    fd = fsp.openSync(p, 'r')
+    const buf = Buffer.alloc(len)
+    const got = fsp.readSync(fd, buf, 0, len, 0)
+    event.returnValue = { type: 'bytes', data: Array.from(buf.subarray(0, got)) }
+  } catch (e) {
+    event.returnValue = { type: 'error', error: String(e && e.message || e) }
+  } finally {
+    if (fd >= 0) { try { fsp.closeSync(fd) } catch (e2) { /* ignore */ } }
+  }
+})
 ipcMain.on('fs:writeFileSync', (event, p, data, enc) => {
   try {
     ensureDir(path.dirname(p))

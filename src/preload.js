@@ -33,6 +33,12 @@ contextBridge.exposeInMainWorld('ispartaAPI', {
     existsSync: (p) => sync('fs:existsSync', p),
     readDataUrl: (p) => sync('fs:readDataUrl', p),
     statSize: (p) => sync('fs:statSize', p),
+    // 只读文件头 N 字节（PNG IHDR 位深只需 26B）；不支持时返回 null
+    readHead: (p, n) => {
+      const r = sync('fs:readHead', p, n)
+      if (!r || r.type === 'error') { return null }
+      return Uint8Array.from(r.data || [])
+    },
     ensureFileSync: (p) => sync('fs:ensureFileSync', p),
     ensureDirSync: (p) => sync('fs:ensureDirSync', p),
     readFileSync: (p, enc) => {

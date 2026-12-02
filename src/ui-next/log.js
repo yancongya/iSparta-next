@@ -4,6 +4,12 @@
  * - 对齐 cep-playground log-core：可选 category、query、subscribe、exportText
  * - 禁止改 IsLogPanel UI；本文件只做兼容层
  * - CEP：localStorage 关面板会丢 → 经 node-env storage 落文件
+ *
+ * ⚠ 生成受「本地调试日志」开关控制（两路合一）：
+ *   扩展自身日志 appLog.* 与 src/cep/main.js 转发的 console.error/warn、window.onerror、
+ *   unhandledrejection 最终都汇入这里的 push()，所以只在 push() 一个入口判断开关，
+ *   关闭时两路同时不记录、不持久化、不起服务；开启后才开始新增。
+ *   关闭不清空已有记录（历史仍可看），seq 仍递增以免开启后 id 重复。
  */
 
 import Vue from 'vue'
@@ -29,6 +35,21 @@ const state = Vue.observable({
 })
 
 const listeners = []
+
+/**
+ * debugLog 控制器在本文件末尾才创建，而 push() 在模块顶层就会被调用（启动痕迹），
+ * 因此用模块级引用在运行时读取；未创建时视为「未开启」，不记录。
+ */
+let debugLogRef = null
+
+function debugEnabled () {
+  try {
+    const snap = debugLogRef && debugLogRef.getSnapshot()
+    return !!(snap && snap.enabled)
+  } catch (e) {
+    return false
+  }
+}
 
 function emit () {
   const snap = state.entries.slice()
@@ -88,6 +109,12 @@ function safeDetail (value) {
  * @param {string} [category]  log-core 分类（bridge/import/fs…）；桌面旧调用可省略
  */
 function push (level, msg, detail, category) {
+  // 调试开关关闭：两路日志（扩展自身 + console 转发）一并静默，不记录也不落盘。
+  // seq 仍递增，保证重新开启后新记录 id 不与历史重复。
+  if (!debugEnabled()) {
+    state.seq += 1
+    return state.seq
+  }
   state.seq += 1
   state.entries.push({
     id: state.seq,
@@ -190,9 +217,6 @@ const log = {
   }
 }
 
-// 启动痕迹（便于 CEP 排查「日志空白 / 按钮无响应」）
-push('info', 'log ready', (typeof location !== 'undefined' ? String(location.href) : ''), 'bridge')
-
 /**
  * 本地调试日志 HTTP 服务的全局控制器（桌面/CEP 共用同一实例）。
  * 两处开关（日志面板工具栏、通用设置）都绑定它，状态天然同步。
@@ -221,5 +245,18 @@ const debugLog = createDebugLogController(
   }
 )
 log.debugLog = debugLog
+// 回填模块级引用，push() 的开关守卫才能读到真实快照（否则永远 null → 全部静默）
+debugLogRef = debugLog
+
+// 启动痕迹（便于 CEP 排查「日志空白 / 按钮无响应」）只在日志真正开启时记录一次；
+// 关闭期间不写，避免开关关着的常态下堆积无意义记录。
+let lastDebugEnabled = false
+debugLog.subscribe(function (snap) {
+  const on = !!(snap && snap.enabled)
+  if (on && !lastDebugEnabled) {
+    push('info', 'log ready', (typeof location !== 'undefined' ? String(location.href) : ''), 'bridge')
+  }
+  lastDebugEnabled = on
+})
 
 export default log

@@ -66,6 +66,19 @@ export const fs = {
   copySync: (...a) => getFs().copySync(...a),
   writeFile: (...a) => getFs().writeFile(...a),
   remove: (...a) => getFs().remove(...a),
+  /**
+   * 只读文件头 N 字节（Uint8Array），桥不提供 / 读失败返回 null。
+   * 用途：PNG 位深只看 IHDR 前 26 字节，不必整张读入（首帧可达十余 MB）。
+   */
+  readHeadSync: (p, n) => {
+    try {
+      const f = getFs()
+      if (!f || typeof f.readHead !== 'function') return null
+      return f.readHead(p, n)
+    } catch (e) {
+      return null
+    }
+  },
   statSize: (p) => {
     const r = getFs().statSize && getFs().statSize(p)
     // 失败返回 -1，避免把缺文件当成 0 字节从而误判“未超限”
