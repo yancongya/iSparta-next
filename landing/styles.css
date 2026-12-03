@@ -1109,14 +1109,19 @@ html[data-theme="dark"] .hero-actions .btn-primary {
 .hero-shot {
   position: relative;
   width: 100%;
+  border-radius: var(--radius);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
   transform-origin: center top;
   transform: perspective(1600px)
     rotateX(calc(13deg * (1 - var(--hero-reveal, 0))))
     scale(calc(1 + 0.12 * (1 - var(--hero-reveal, 0))));
-  /* 刻意不加 border / box-shadow / drop-shadow：
-     drop-shadow 是按元素 alpha 剪影算的，而这里元素里含一层不透明的渐隐遮罩，
-     剪影就是个完整矩形 —— 投影会连着遮罩一起投到页面上，底部永远收不干净，
-     看起来就是「一块带描边和阴影的图」。想要浮起感就交给顶部极轻的高光。 */
+}
+
+html[data-theme="dark"] .hero-shot {
+  border-color: rgba(238, 243, 236, 0.28);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
 
 .hero-demo {

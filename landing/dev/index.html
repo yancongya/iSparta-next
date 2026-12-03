@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>开发历程与架构改造 — iSparta-next</title>
+  <meta name="description" content="iSparta-next 完整开发链路：Electron + AE CEP 双端一体、应用内热更新、体积闸与色深压缩、多种 Dev 模式与 CI/CD 自动发版。" />
+  <link rel="icon" href="../assets/icon.png" type="image/png" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="./dev.css" />
+</head>
+<body class="dev-page">
+  <header class="top">
+    <a class="brand" href="../">
+      <span class="brand-mark" aria-hidden="true">
+        <img class="brand-mark__anim" src="../assets/isparta-next-media-state-cycle-loop.svg" alt="" width="28" height="28" decoding="async" />
+        <img class="brand-mark__static" src="../assets/icon-brand.svg" alt="" width="28" height="28" decoding="async" />
+      </span>
+      <span class="brand-text">ISPARTA<span class="brand-next">-next</span></span>
+    </a>
+
+    <nav class="nav">
+      <div class="nav-links" id="nav-links">
+        <a href="../#about" data-i18n="nav.about">关于</a>
+        <a href="../#ae" data-i18n="nav.ae">AE 扩展</a>
+        <a href="../#shots" data-i18n="nav.shots">界面</a>
+        <a href="../#rel-board" data-i18n="nav.log">日志</a>
+        <a href="./" aria-current="page" data-i18n="nav.dev" style="font-weight:700;color:inherit;">开发</a>
+      </div>
+
+      <div class="nav-side">
+        <button type="button" class="nav-icon" id="lang-toggle" data-i18n-aria="lang.toggle" title="Language">EN</button>
+        <button type="button" class="nav-icon nav-theme" id="theme-toggle" aria-label="主题">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 019.5 4 7 7 0 1019 15.5 8.5 8.5 0 0020 14.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <svg class="icon-auto" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>
+        </button>
+        <a class="nav-gh" href="https://github.com/yancongya/iSparta-next" target="_blank" rel="noopener" title="GitHub">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span class="nav-gh__t" data-i18n="nav.github">GitHub</span>
+        </a>
+        <a class="nav-cta" href="../#download">
+          <span data-i18n="nav.download">下载</span>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v9M4.5 8.5 8 12l3.5-3.5M3 14h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="dev-scroll dev-spine">
+    <!-- Hero 概览 -->
+    <section class="dev-section dev-hero">
+      <a class="dev-open-stamp hand-write" href="https://github.com/yancongya/iSparta-next" target="_blank" rel="noopener">
+        <span class="dev-open-stamp__main" data-i18n="dev.bOpen">全站开源 · MIT</span>
+        <span class="dev-open-stamp__sub" data-i18n="dev.bOpenSub">前后端 + 落地页 · 点此看源码 ↗</span>
+      </a>
+      <span class="dev-tag hand-write" data-i18n="dev.tag">Engineering &amp; Architecture · 开发者指南</span>
+      <h1 class="hand-write" data-i18n="dev.title">不止是压缩工具，更是一套完整的桌面端开发样本</h1>
+      <p class="dev-hero__sub hand-write" data-i18n="dev.sub">
+        涵盖 Electron 桌面端与 After Effects CEP 双端一体、应用内热更新、启动引导界面、自动化测试守卫与双平台发版链路，适合开发者深入研究与二次学习。
+      </p>
+    </section>
+
+    <!-- 5 项动态数据看板 -->
+    <section class="dev-stats hand-write" style="transition-delay:0.18s;" aria-label="开发迭代统计">
+      <div class="dev-stat">
+        <div class="dev-stat__val dev-stat__val--accent" id="stat-period">2026.09.10</div>
+        <div class="dev-stat__label" data-i18n="dev.sPeriod">开始接手</div>
+        <div class="dev-stat__note" id="stat-period-note">持续演进</div>
+      </div>
+      <div class="dev-stat">
+        <div class="dev-stat__val" id="stat-commits">578</div>
+        <div class="dev-stat__label" data-i18n="dev.sCommits">累计提交</div>
+        <div class="dev-stat__note">Commits</div>
+      </div>
+      <div class="dev-stat">
+        <div class="dev-stat__val" id="stat-releases">60</div>
+        <div class="dev-stat__label" data-i18n="dev.sReleases">发布版本</div>
+        <div class="dev-stat__note"><span id="stat-latest-tag">v3.10.5</span></div>
+      </div>
+      <div class="dev-stat">
+        <div class="dev-stat__val" id="stat-feat">131</div>
+        <div class="dev-stat__label" data-i18n="dev.sFeat">新增功能</div>
+        <div class="dev-stat__note" data-i18n="dev.sFeatNote">feat 提交</div>
+      </div>
+      <div class="dev-stat">
+        <div class="dev-stat__val" id="stat-fix">200</div>
+        <div class="dev-stat__label" data-i18n="dev.sFix">缺陷修复</div>
+        <div class="dev-stat__note" data-i18n="dev.sFixNote">fix 提交</div>
+      </div>
+    </section>
+
+    <svg class="hand-connector" viewBox="0 0 64 72" aria-hidden="true">
+      <path d="M32 4 C29 22, 36 42, 32 64 M24 55 L32 66 L40 55" />
+    </svg>
+
+    <!-- 01 双端一体 -->
+    <section class="dev-section dev-chapter">
+      <div class="dev-chapter__text">
+        <span class="dev-chapter__no hand-write" data-i18n="dev.c1No">01 / 双端一体架构</span>
+        <h2 class="dev-chapter__title hand-write" data-i18n="dev.c1Title">一套 Vue 核心，同时驱动桌面端与 AE 面板</h2>
+        <p class="dev-chapter__desc hand-write" data-i18n="dev.c1Desc">
+          彻底告别桌面端与插件端各自为政的维护方式。通过统一的 Bridge 适配层隔离宿主环境差异，让 Electron 桌面端与 After Effects CEP 扩展共享同一套前端界面与核心业务逻辑。
+        </p>
+        <div class="dev-chapter__tags">
+          <span class="dev-pill">Electron + CEP</span>
+          <span class="dev-pill" data-i18n="dev.pBridge">Bridge 契约隔离</span>
+          <span class="dev-pill" data-i18n="dev.pShared">共享核心逻辑</span>
+        </div>
+      </div>
+      <div class="dev-chapter__art hand-sketch">
+        <svg viewBox="0 0 640 360" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="双端一体架构">
+          <defs>
+            <filter id="xh-sketch-01" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="turbulence" baseFrequency="0.025" numOctaves="2" result="n" seed="4"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <filter id="xh-brush-filter-01" x="-10%" y="-10%" width="120%" height="120%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.1" numOctaves="3" result="n" seed="11"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <mask id="xh-reveal-mask-01" maskUnits="userSpaceOnUse">
+              <path class="xh-brush-path" pathLength="100" stroke-width="130" filter="url(#xh-brush-filter-01)" d="M -40 40 L 680 10 L -30 160 L 680 130 L -30 280 L 680 250 L -20 350 L 680 340"/>
+            </mask>
+            <style>
+              .s01-line { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+              .s01-thin { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+              .s01-red  { fill: none; stroke: #e04f33; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+              .s01-note { font-family: "Segoe Print", "Bradley Hand", "KaiTi", "STKaiti", "PingFang SC", cursive, sans-serif; font-size: 16px; font-weight: 600; }
+              .s01-sm   { font-family: "Segoe Print", "Bradley Hand", "KaiTi", "STKaiti", "PingFang SC", cursive, sans-serif; font-size: 13px; font-weight: 600; }
+              .s01-xh   { animation: s01-bob 1.2s steps(1, end) infinite; transform-box: fill-box; transform-origin: center bottom; }
+              .s01-f1   { animation: s01-k1 1.2s steps(1, end) infinite; }
+              .s01-f2   { animation: s01-k2 1.2s steps(1, end) infinite; }
+              .s01-f3   { animation: s01-k3 1.2s steps(1, end) infinite; }
+              @keyframes s01-bob { 0% { transform: translateY(0); } 33.33% { transform: translateY(-4px); } 66.66% { transform: translateY(1px); } 100% { transform: translateY(0); } }
+              @keyframes s01-k1  { 0% { opacity: 1; } 33.33% { opacity: 0; } 100% { opacity: 0; } }
+              @keyframes s01-k2  { 0% { opacity: 0; } 33.33% { opacity: 1; } 66.66% { opacity: 0; } 100% { opacity: 0; } }
+              @keyframes s01-k3  { 0% { opacity: 0; } 66.66% { opacity: 1; } 100% { opacity: 0; } }
+            </style>
+          </defs>
+          <g filter="url(#xh-sketch-01)" mask="url(#xh-reveal-mask-01)">
+            <rect x="64" y="88" width="116" height="92" rx="5" class="s01-line"/>
+            <line x1="64" y1="108" x2="180" y2="108" class="s01-thin"/>
+            <circle cx="77" cy="98" r="2.2" fill="currentColor"/><circle cx="87" cy="98" r="2.2" fill="currentColor"/><circle cx="97" cy="98" r="2.2" fill="currentColor"/>
+            <path d="M 80 128 L 138 128 M 80 144 L 160 144 M 80 160 L 122 160" class="s01-thin"/>
+            <rect x="460" y="82" width="116" height="104" rx="4" class="s01-line"/>
+            <line x1="460" y1="104" x2="576" y2="104" class="s01-thin"/>
+            <line x1="498" y1="104" x2="498" y2="186" class="s01-thin"/>
+            <path d="M 470 120 L 490 120 M 470 136 L 486 136 M 470 152 L 490 152" class="s01-thin"/>
+            <rect x="508" y="116" width="56" height="20" rx="2" class="s01-thin"/>
+            <path d="M 508 150 L 560 150 M 508 166 L 544 166" class="s01-thin"/>
+            <path d="M 180 126 L 296 126 M 180 142 L 296 142" class="s01-line"/>
+            <path d="M 344 126 L 460 126 M 344 142 L 460 142" class="s01-line"/>
+            <path d="M 296 122 L 296 146 M 344 122 L 344 146 M 308 164 L 332 164" class="s01-line"/>
+            <path d="M 296 126 L 344 126 M 296 142 L 312 142 L 312 164 M 344 142 L 328 142 L 328 164" class="s01-line"/>
+            <path d="M 312 178 L 312 292 M 328 178 L 328 292" class="s01-line"/>
+            <path d="M 308 178 L 332 178 M 308 292 L 332 292" class="s01-line"/>
+            <path d="M 328 248 L 348 248" class="s01-thin"/>
+            <rect x="348" y="234" width="78" height="28" rx="4" class="s01-thin"/>
+            <path d="M 232 298 Q 285 296 340 299" class="s01-thin"/>
+            <g class="s01-xh">
+              <path d="M 254 206 C 253 185, 286 185, 285 206 L 284 246 C 284 254, 255 254, 255 246 Z" fill="currentColor"/>
+              <circle cx="267" cy="204" r="2.4" fill="var(--dev-bg, #f3efe6)"/><circle cx="277" cy="204" r="2.4" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 263 250 L 258 296 L 252 296" class="s01-line"/><path d="M 276 250 L 281 296 L 287 296" class="s01-line"/>
+              <path d="M 281 220 Q 297 217 310 212" class="s01-line"/><path d="M 281 232 Q 297 235 310 231" class="s01-line"/>
+            </g>
+            <g class="s01-f1" fill="#d97706"><circle cx="320" cy="264" r="4"/><circle cx="264" cy="134" r="4"/><circle cx="320" cy="196" r="3.2"/></g>
+            <g class="s01-f2" fill="#d97706"><circle cx="320" cy="228" r="4"/><circle cx="204" cy="134" r="4.5"/><circle cx="378" cy="134" r="4"/></g>
+            <g class="s01-f3" fill="#d97706"><circle cx="320" cy="152" r="4"/><circle cx="436" cy="134" r="4.5"/><circle cx="232" cy="134" r="3.2"/></g>
+            <path d="M 320 74 L 320 112" class="s01-red"/><path d="M 315 104 L 320 114 L 325 104" class="s01-red"/>
+          </g>
+          <text x="320" y="62" text-anchor="middle" fill="#e04f33" class="s01-note xh-note-reveal" data-i18n="dev.svg.dual.same">同一套核心</text>
+          <text x="387" y="253" text-anchor="middle" fill="currentColor" class="s01-sm xh-note-reveal" data-i18n="dev.svg.dual.core">核心引擎</text>
+          <text x="122" y="210" text-anchor="middle" fill="var(--dev-accent, #2563eb)" class="s01-note xh-note-reveal" data-i18n="dev.svg.dual.desktop">桌面端</text>
+          <text x="518" y="216" text-anchor="middle" fill="var(--dev-accent, #2563eb)" class="s01-note xh-note-reveal" data-i18n="dev.svg.dual.ae">AE 面板</text>
+        </svg>
+      </div>
+    </section>
+
+    <svg class="hand-connector" viewBox="0 0 64 72" aria-hidden="true">
+      <path d="M32 4 C36 22, 28 44, 32 64 M24 55 L32 66 L40 55" />
+    </svg>
+
+    <!-- 02 热更新 -->
+    <section class="dev-section dev-chapter dev-chapter--reverse">
+      <div class="dev-chapter__text">
+        <span class="dev-chapter__no hand-write" data-i18n="dev.c2No">02 / 应用内热更新</span>
+        <h2 class="dev-chapter__title hand-write" data-i18n="dev.c2Title">不打扰工作流的静默接力</h2>
+        <p class="dev-chapter__desc hand-write" data-i18n="dev.c2Desc">
+          启动自动检查版本，结果收敛至右下角 Dock 轻提示，绝不弹窗打断手头导出。用户确认后再拉取更新包，覆盖 Windows 系统级静默安装（NSIS）与 macOS .pkg 增量更新。
+        </p>
+        <div class="dev-chapter__tags">
+          <span class="dev-pill" data-i18n="dev.pDock">右下角 Dock 提示</span>
+          <span class="dev-pill" data-i18n="dev.pWinSilent">Windows 静默安装</span>
+          <span class="dev-pill" data-i18n="dev.pMacPkg">macOS .pkg 更新</span>
+        </div>
+      </div>
+      <div class="dev-chapter__art hand-sketch">
+        <svg viewBox="0 0 640 360" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="应用内热更新">
+          <defs>
+            <filter id="xh-sketch-02" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="turbulence" baseFrequency="0.025" numOctaves="2" result="n" seed="9"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <filter id="xh-brush-filter-02" x="-10%" y="-10%" width="120%" height="120%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.1" numOctaves="3" result="n" seed="12"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <mask id="xh-reveal-mask-02" maskUnits="userSpaceOnUse">
+              <path class="xh-brush-path" pathLength="100" stroke-width="130" filter="url(#xh-brush-filter-02)" d="M -40 40 L 680 10 L -30 160 L 680 130 L -30 280 L 680 250 L -20 350 L 680 340"/>
+            </mask>
+            <style>
+              .s02-line   { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+              .s02-thin   { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+              .s02-orange { fill: none; stroke: #d97706; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+              .s02-blue   { fill: none; stroke: var(--dev-accent, #2563eb); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+              .s02-red    { fill: none; stroke: #e04f33; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+              .s02-note   { font-family: "Segoe Print", "Bradley Hand", "KaiTi", "STKaiti", "PingFang SC", cursive, sans-serif; font-size: 16px; font-weight: 600; }
+              .s02-sm     { font-family: "Segoe Print", "Bradley Hand", sans-serif; font-size: 13px; font-weight: 700; }
+              .s02-f1 { animation: s02-k1 1.2s steps(1, end) infinite; }
+              .s02-f2 { animation: s02-k2 1.2s steps(1, end) infinite; }
+              .s02-f3 { animation: s02-k3 1.2s steps(1, end) infinite; }
+              @keyframes s02-k1 { 0% { opacity: 1; } 33.33% { opacity: 0; } 100% { opacity: 0; } }
+              @keyframes s02-k2 { 0% { opacity: 0; } 33.33% { opacity: 1; } 66.66% { opacity: 0; } 100% { opacity: 0; } }
+              @keyframes s02-k3 { 0% { opacity: 0; } 66.66% { opacity: 1; } 100% { opacity: 0; } }
+            </style>
+          </defs>
+          <g filter="url(#xh-sketch-02)" mask="url(#xh-reveal-mask-02)">
+            <path d="M 148 278 L 534 278 L 534 78" class="s02-line"/>
+            <path d="M 164 102 L 164 278" class="s02-thin" stroke-dasharray="5 6"/>
+            <rect x="334" y="232" width="176" height="40" rx="8" class="s02-line"/>
+            <rect x="350" y="242" width="22" height="22" rx="4" class="s02-thin"/>
+            <rect x="384" y="242" width="22" height="22" rx="4" class="s02-thin"/>
+            <rect x="418" y="242" width="22" height="22" rx="4" class="s02-thin"/>
+            <rect x="458" y="240" width="34" height="26" rx="4" class="s02-blue" stroke-dasharray="4 4"/>
+            <g class="s02-f1">
+              <path d="M 272 162 C 271 141, 304 141, 303 162 L 302 204 C 302 212, 273 212, 273 204 Z" fill="currentColor"/>
+              <circle cx="285" cy="160" r="2.4" fill="var(--dev-bg, #f3efe6)"/><circle cx="295" cy="160" r="2.4" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 281 208 L 278 276 L 271 276" class="s02-line"/><path d="M 294 208 L 300 276 L 308 276" class="s02-line"/>
+              <path d="M 301 180 Q 355 170 434 176" class="s02-line"/>
+              <rect x="436" y="156" width="54" height="32" rx="4" class="s02-orange"/>
+              <text x="463" y="177" text-anchor="middle" fill="#d97706" class="s02-sm">v3.x</text>
+              <path d="M 273 178 Q 238 158 214 134" class="s02-line"/>
+              <g transform="rotate(-7 204 106)">
+                <rect x="166" y="88" width="76" height="34" rx="4" class="s02-red"/>
+                <text x="204" y="111" text-anchor="middle" fill="#e04f33" class="s02-note" data-i18n="dev.svg.hot.silent">不弹窗</text>
+              </g>
+            </g>
+            <g class="s02-f2">
+              <path d="M 278 154 C 277 133, 310 133, 309 154 L 308 196 C 308 204, 279 204, 279 196 Z" fill="currentColor"/>
+              <circle cx="291" cy="152" r="2.4" fill="var(--dev-bg, #f3efe6)"/><circle cx="301" cy="152" r="2.4" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 287 200 L 284 268 L 289 276" class="s02-line"/><path d="M 300 200 L 306 268 L 313 276" class="s02-line"/>
+              <path d="M 307 174 Q 368 184 440 202" class="s02-line"/>
+              <rect x="444" y="192" width="54" height="32" rx="4" class="s02-orange"/>
+              <text x="471" y="213" text-anchor="middle" fill="#d97706" class="s02-sm">v3.x</text>
+              <path d="M 471 172 L 471 186 M 466 181 L 471 187 L 476 181" class="s02-orange"/>
+              <path d="M 279 170 Q 244 152 220 128" class="s02-line"/>
+              <g transform="rotate(6 212 100)">
+                <rect x="174" y="82" width="76" height="34" rx="4" class="s02-red"/>
+                <text x="212" y="105" text-anchor="middle" fill="#e04f33" class="s02-note" data-i18n="dev.svg.hot.silent">不弹窗</text>
+              </g>
+            </g>
+            <g class="s02-f3">
+              <path d="M 275 158 C 274 137, 307 137, 306 158 L 305 200 C 305 208, 276 208, 276 200 Z" fill="currentColor"/>
+              <circle cx="288" cy="156" r="2.4" fill="var(--dev-bg, #f3efe6)"/><circle cx="298" cy="156" r="2.4" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 284 204 L 281 273 L 285 276" class="s02-line"/><path d="M 297 204 L 303 273 L 309 276" class="s02-line"/>
+              <path d="M 304 178 Q 368 206 446 244" class="s02-line"/>
+              <rect x="454" y="238" width="42" height="28" rx="4" class="s02-orange"/>
+              <text x="475" y="256" text-anchor="middle" fill="#d97706" class="s02-sm">v3.x</text>
+              <path d="M 475 220 L 475 229 M 498 228 L 506 222 M 450 228 L 442 222" class="s02-blue"/>
+              <path d="M 276 174 Q 241 156 216 132" class="s02-line"/>
+              <rect x="170" y="85" width="76" height="34" rx="4" class="s02-red"/>
+              <text x="208" y="108" text-anchor="middle" fill="#e04f33" class="s02-note" data-i18n="dev.svg.hot.silent">不弹窗</text>
+            </g>
+          </g>
+          <text x="475" y="306" text-anchor="middle" fill="var(--dev-accent, #2563eb)" class="s02-note xh-note-reveal" data-i18n="dev.svg.hot.dock">Dock 静默更新</text>
+        </svg>
+      </div>
+    </section>
+
+    <svg class="hand-connector" viewBox="0 0 64 72" aria-hidden="true">
+      <path d="M32 4 C28 24, 36 42, 32 64 M24 55 L32 66 L40 55" />
+    </svg>
+
+    <!-- 03 体积闸与色深压缩 -->
+    <section class="dev-section dev-chapter">
+      <div class="dev-chapter__text">
+        <span class="dev-chapter__no hand-write" data-i18n="dev.c3No">03 / 体积闸与色深压缩</span>
+        <h2 class="dev-chapter__title hand-write" data-i18n="dev.c3Title">双路线自动逼近目标体积</h2>
+        <p class="dev-chapter__desc hand-write" data-i18n="dev.c3Desc">
+          打通 apngquant → apngopt 与 apng2gif → gifsicle 色深压缩链路。当输出产物超出预设体积阈值时，Size Gate 自动沿“降质量”与“逐级降色数”双路线重试，直到稳稳卡进目标大小。
+        </p>
+        <div class="dev-chapter__tags">
+          <span class="dev-pill" data-i18n="dev.pSizeGate">Size Gate 体积闸</span>
+          <span class="dev-pill" data-i18n="dev.pPalette">色深逐级降档</span>
+          <span class="dev-pill">APNG / GIF / WebP</span>
+        </div>
+      </div>
+      <div class="dev-chapter__art hand-sketch">
+        <svg viewBox="0 0 640 360" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="体积闸与色深压缩">
+          <defs>
+            <filter id="xh-sketch-03" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="turbulence" baseFrequency="0.025" numOctaves="2" result="n" seed="14"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <filter id="xh-brush-filter-03" x="-10%" y="-10%" width="120%" height="120%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.1" numOctaves="3" result="n" seed="13"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <mask id="xh-reveal-mask-03" maskUnits="userSpaceOnUse">
+              <path class="xh-brush-path" pathLength="100" stroke-width="130" filter="url(#xh-brush-filter-03)" d="M -40 40 L 680 10 L -30 160 L 680 130 L -30 280 L 680 250 L -20 350 L 680 340"/>
+            </mask>
+            <style>
+              .s03-line   { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+              .s03-thin   { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+              .s03-red    { fill: none; stroke: #e04f33; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+              .s03-orange { fill: none; stroke: #d97706; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+              .s03-blue   { fill: none; stroke: var(--dev-accent, #2563eb); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+              .s03-note   { font-family: "Segoe Print", "Bradley Hand", "KaiTi", "STKaiti", "PingFang SC", cursive, sans-serif; font-size: 15px; font-weight: 600; }
+              .s03-f1 { animation: s03-k1 1.2s steps(1, end) infinite; }
+              .s03-f2 { animation: s03-k2 1.2s steps(1, end) infinite; }
+              .s03-f3 { animation: s03-k3 1.2s steps(1, end) infinite; }
+              @keyframes s03-k1 { 0% { opacity: 1; } 33.33% { opacity: 0; } 100% { opacity: 0; } }
+              @keyframes s03-k2 { 0% { opacity: 0; } 33.33% { opacity: 1; } 66.66% { opacity: 0; } 100% { opacity: 0; } }
+              @keyframes s03-k3 { 0% { opacity: 0; } 66.66% { opacity: 1; } 100% { opacity: 0; } }
+            </style>
+          </defs>
+          <g filter="url(#xh-sketch-03)" mask="url(#xh-reveal-mask-03)">
+            <path d="M 105 268 L 430 268" class="s03-thin"/>
+            <path d="M 358 268 L 358 118 L 406 118 L 406 268" class="s03-red"/>
+            <path d="M 368 268 L 368 130 L 396 130 L 396 268" class="s03-red"/>
+            <line x1="472" y1="136" x2="472" y2="252" class="s03-thin"/>
+            <line x1="548" y1="136" x2="548" y2="252" class="s03-thin"/>
+            <g class="s03-f1">
+              <path d="M 140 202 C 142 182, 174 185, 172 205 L 166 244 C 165 252, 134 248, 136 240 Z" fill="currentColor"/>
+              <circle cx="155" cy="200" r="2.3" fill="var(--dev-bg, #f3efe6)"/><circle cx="164" cy="202" r="2.3" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 144 246 L 128 268 L 120 268" class="s03-line"/><path d="M 159 248 L 166 268 L 173 268" class="s03-line"/>
+              <path d="M 168 216 L 210 212 M 166 228 L 210 226" class="s03-line"/>
+              <path d="M 212 176 C 212 152, 314 152, 314 176 C 322 210, 322 242, 314 266 L 212 266 C 204 242, 204 210, 212 176 Z" class="s03-line"/>
+              <polygon points="256,204 256,226 274,215" class="s03-thin"/>
+              <rect x="458" y="150" width="28" height="14" rx="3" fill="var(--dev-bg, #f3efe6)" class="s03-orange"/>
+              <rect x="534" y="220" width="28" height="14" rx="3" fill="var(--dev-bg, #f3efe6)" class="s03-blue"/>
+            </g>
+            <g class="s03-f2">
+              <path d="M 156 204 C 159 184, 191 188, 188 208 L 180 245 C 178 252, 148 248, 150 240 Z" fill="currentColor"/>
+              <circle cx="171" cy="202" r="2.3" fill="var(--dev-bg, #f3efe6)"/><circle cx="180" cy="204" r="2.3" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 158 247 L 140 268 L 132 268" class="s03-line"/><path d="M 173 249 L 181 268 L 188 268" class="s03-line"/>
+              <path d="M 183 218 L 244 216 M 181 230 L 244 228" class="s03-line"/>
+              <path d="M 246 170 C 246 154, 336 154, 336 170 C 340 206, 340 240, 336 266 L 246 266 C 242 240, 242 206, 246 170 Z" class="s03-line"/>
+              <polygon points="284,202 284,224 300,213" class="s03-thin"/>
+              <rect x="458" y="222" width="28" height="14" rx="3" fill="var(--dev-bg, #f3efe6)" class="s03-orange"/>
+              <rect x="534" y="152" width="28" height="14" rx="3" fill="var(--dev-bg, #f3efe6)" class="s03-blue"/>
+            </g>
+            <g class="s03-f3">
+              <path d="M 174 202 C 177 182, 209 186, 206 206 L 199 244 C 197 252, 167 248, 169 240 Z" fill="currentColor"/>
+              <circle cx="189" cy="200" r="2.3" fill="var(--dev-bg, #f3efe6)"/><circle cx="198" cy="202" r="2.3" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 177 247 L 160 268 L 152 268" class="s03-line"/><path d="M 192 249 L 200 268 L 207 268" class="s03-line"/>
+              <path d="M 202 216 L 308 214 M 200 228 L 308 226" class="s03-line"/>
+              <rect x="310" y="164" width="66" height="102" rx="6" class="s03-line"/>
+              <polygon points="337,204 337,224 352,214" class="s03-thin"/>
+              <path d="M 414 214 L 434 214 M 428 209 L 435 214 L 428 219" class="s03-orange"/>
+              <rect x="458" y="196" width="28" height="14" rx="3" fill="var(--dev-bg, #f3efe6)" class="s03-orange"/>
+              <rect x="534" y="182" width="28" height="14" rx="3" fill="var(--dev-bg, #f3efe6)" class="s03-blue"/>
+            </g>
+          </g>
+          <text x="382" y="100" text-anchor="middle" fill="#e04f33" class="s03-note xh-note-reveal" data-i18n="dev.svg.gate.target">目标体积</text>
+          <text x="472" y="284" text-anchor="middle" fill="#d97706" class="s03-note xh-note-reveal" data-i18n="dev.svg.gate.quality">降质量</text>
+          <text x="548" y="284" text-anchor="middle" fill="var(--dev-accent, #2563eb)" class="s03-note xh-note-reveal" data-i18n="dev.svg.gate.colors">降色数</text>
+        </svg>
+      </div>
+    </section>
+
+    <svg class="hand-connector" viewBox="0 0 64 72" aria-hidden="true">
+      <path d="M32 4 C35 22, 29 44, 32 64 M24 55 L32 66 L40 55" />
+    </svg>
+
+    <!-- 04 CEP-AE 深度定制优化 -->
+    <section class="dev-section dev-chapter dev-chapter--reverse">
+      <div class="dev-chapter__text">
+        <span class="dev-chapter__no hand-write" data-i18n="dev.c4No">04 / CEP-AE 深度定制优化</span>
+        <h2 class="dev-chapter__title hand-write" data-i18n="dev.c4Title">像原生面板一样跟手的合成树交互</h2>
+        <p class="dev-chapter__desc hand-write" data-i18n="dev.c4Desc">
+          针对 After Effects 面板场景深度打磨：支持合成树表头点击排序、跨边界跟手拖拽调宽、多格式角标实时预估、右键直接终止运行中任务，以及不污染源码 manifest 的独立 .dev 热重载模式。
+        </p>
+        <div class="dev-chapter__tags">
+          <span class="dev-pill" data-i18n="dev.pCompTree">合成树排序与调宽</span>
+          <span class="dev-pill" data-i18n="dev.pAbort">运行中可中止</span>
+          <span class="dev-pill" data-i18n="dev.pHmr">独立 .dev 热重载</span>
+        </div>
+      </div>
+      <div class="dev-chapter__art hand-sketch">
+        <svg viewBox="0 0 640 360" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CEP-AE 深度定制优化">
+          <defs>
+            <filter id="xh-sketch-04" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="turbulence" baseFrequency="0.025" numOctaves="2" result="n" seed="17"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <filter id="xh-brush-filter-04" x="-10%" y="-10%" width="120%" height="120%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.1" numOctaves="3" result="n" seed="14"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <mask id="xh-reveal-mask-04" maskUnits="userSpaceOnUse">
+              <path class="xh-brush-path" pathLength="100" stroke-width="130" filter="url(#xh-brush-filter-04)" d="M -40 40 L 680 10 L -30 160 L 680 130 L -30 280 L 680 250 L -20 350 L 680 340"/>
+            </mask>
+            <style>
+              .s04-line   { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+              .s04-thin   { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+              .s04-orange { fill: none; stroke: #d97706; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+              .s04-red    { fill: none; stroke: #e04f33; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+              .s04-blue   { fill: none; stroke: var(--dev-accent, #2563eb); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+              .s04-note   { font-family: "Segoe Print", "Bradley Hand", "KaiTi", "STKaiti", "PingFang SC", cursive, sans-serif; font-size: 15px; font-weight: 600; }
+              .s04-icon   { font-family: "Segoe Print", "Bradley Hand", sans-serif; font-size: 12px; font-weight: 700; }
+              .s04-f1 { animation: s04-k1 1.2s steps(1, end) infinite; }
+              .s04-f2 { animation: s04-k2 1.2s steps(1, end) infinite; }
+              .s04-f3 { animation: s04-k3 1.2s steps(1, end) infinite; }
+              @keyframes s04-k1 { 0% { opacity: 1; } 33.33% { opacity: 0; } 100% { opacity: 0; } }
+              @keyframes s04-k2 { 0% { opacity: 0; } 33.33% { opacity: 1; } 66.66% { opacity: 0; } 100% { opacity: 0; } }
+              @keyframes s04-k3 { 0% { opacity: 0; } 66.66% { opacity: 1; } 100% { opacity: 0; } }
+            </style>
+          </defs>
+          <g filter="url(#xh-sketch-04)" mask="url(#xh-reveal-mask-04)">
+            <rect x="108" y="106" width="386" height="176" rx="5" class="s04-line"/>
+            <line x1="108" y1="142" x2="494" y2="142" class="s04-line"/>
+            <line x1="108" y1="190" x2="494" y2="190" class="s04-thin"/>
+            <line x1="108" y1="236" x2="494" y2="236" class="s04-thin"/>
+            <rect x="124" y="156" width="20" height="20" rx="3" class="s04-thin"/>
+            <rect x="124" y="203" width="20" height="20" rx="3" class="s04-thin"/>
+            <rect x="124" y="249" width="20" height="20" rx="3" class="s04-thin"/>
+            <path d="M 154 166 L 236 166 M 154 213 L 248 213 M 154 259 L 224 259" class="s04-thin"/>
+            <rect x="418" y="198" width="66" height="36" rx="3" fill="var(--dev-bg, #f3efe6)" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M 427 211 L 468 211 M 427 223 L 456 223" class="s04-red"/>
+            <path d="M 526 212 Q 505 213 490 216" class="s04-red"/><path d="M 498 219 L 489 216 L 496 210" class="s04-red"/>
+            <path d="M 426 282 L 432 299 L 478 299 L 483 282" class="s04-blue"/>
+            <g class="s04-f1">
+              <line x1="282" y1="106" x2="282" y2="282" class="s04-line"/>
+              <path d="M 302 166 L 462 166 M 302 213 L 404 213 M 302 259 L 454 259" class="s04-thin"/>
+              <path d="M 284 72 C 280 54, 308 52, 310 70 L 312 104 C 312 110, 286 112, 286 104 Z" fill="currentColor"/>
+              <circle cx="293" cy="72" r="2.2" fill="var(--dev-bg, #f3efe6)"/><circle cx="302" cy="71" r="2.2" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 292 108 L 288 140 L 282 140" class="s04-line"/><path d="M 304 108 L 310 140 L 317 140" class="s04-line"/>
+              <path d="M 288 86 L 282 104 M 288 96 L 282 112" class="s04-line"/>
+              <path d="M 272 92 L 244 92 M 251 87 L 242 92 L 251 97" class="s04-orange"/>
+            </g>
+            <g class="s04-f2">
+              <path d="M 316 106 Q 324 124 316 142 L 316 282" class="s04-line"/>
+              <path d="M 336 166 L 466 166 M 336 213 L 408 213 M 336 259 L 458 259" class="s04-thin"/>
+              <path d="M 278 72 C 282 54, 310 56, 306 74 L 300 105 C 299 111, 274 108, 275 102 Z" fill="currentColor"/>
+              <circle cx="292" cy="72" r="2.2" fill="var(--dev-bg, #f3efe6)"/><circle cx="301" cy="73" r="2.2" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 280 106 L 270 140 L 264 140" class="s04-line"/><path d="M 294 108 L 300 140 L 307 140" class="s04-line"/>
+              <path d="M 303 86 Q 312 96 318 110 M 300 96 Q 310 104 318 118" class="s04-line"/>
+              <path d="M 330 92 L 364 92 M 356 87 L 366 92 L 356 97" class="s04-orange"/>
+            </g>
+            <g class="s04-f3">
+              <path d="M 344 106 Q 354 124 344 142 L 344 282" class="s04-line"/>
+              <path d="M 362 166 L 468 166 M 362 213 L 410 213 M 362 259 L 462 259" class="s04-thin"/>
+              <path d="M 298 73 C 304 55, 330 58, 326 76 L 318 106 C 316 112, 292 108, 294 102 Z" fill="currentColor"/>
+              <circle cx="312" cy="73" r="2.2" fill="var(--dev-bg, #f3efe6)"/><circle cx="321" cy="75" r="2.2" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 298 107 L 288 140 L 282 140" class="s04-line"/><path d="M 312 108 L 320 140 L 327 140" class="s04-line"/>
+              <path d="M 323 87 Q 336 98 346 112 M 320 97 Q 334 106 346 120" class="s04-line"/>
+              <path d="M 358 92 L 398 92 M 390 87 L 400 92 L 390 97" class="s04-orange"/>
+            </g>
+          </g>
+          <text x="134" y="170" text-anchor="middle" fill="currentColor" class="s04-icon">A</text>
+          <text x="134" y="217" text-anchor="middle" fill="currentColor" class="s04-icon">G</text>
+          <text x="134" y="263" text-anchor="middle" fill="currentColor" class="s04-icon">W</text>
+          <text x="348" y="44" text-anchor="middle" fill="#d97706" class="s04-note xh-note-reveal" data-i18n="dev.svg.cep.drag">拖曳调宽</text>
+          <text x="565" y="216" text-anchor="middle" fill="#e04f33" class="s04-note xh-note-reveal" data-i18n="dev.svg.cep.abort">右键中止</text>
+          <text x="455" y="328" text-anchor="middle" fill="var(--dev-accent, #2563eb)" class="s04-note xh-note-reveal" data-i18n="dev.svg.cep.dev">独立 .dev 调试</text>
+        </svg>
+      </div>
+    </section>
+
+    <svg class="hand-connector" viewBox="0 0 64 72" aria-hidden="true">
+      <path d="M32 4 C29 22, 36 42, 32 64 M24 55 L32 66 L40 55" />
+    </svg>
+
+    <!-- 关键工作流链路 -->
+    <section class="dev-section dev-workflow">
+      <div class="dev-workflow__head">
+        <span class="dev-chapter__no hand-write" data-i18n="dev.wfNo">05 / 完整开发链路</span>
+        <h2 class="dev-chapter__title hand-write" data-i18n="dev.wfTitle">从本地多端调试到多版本 CI/CD 自动发版</h2>
+        <p class="dev-chapter__desc hand-write" data-i18n="dev.wfDesc">
+          整套工程体系不仅能跑通业务，更把“多种 Dev 模式、脚本化测试守卫、多平台自动发版”串联成可复用的开发范式。
+        </p>
+      </div>
+
+      <div class="dev-chapter__art hand-sketch" style="max-width:800px;margin:0 auto;">
+        <svg viewBox="0 0 800 240" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="完整开发链路">
+          <defs>
+            <filter id="xh-sketch-05" x="-4%" y="-6%" width="108%" height="112%">
+              <feTurbulence type="turbulence" baseFrequency="0.025" numOctaves="2" result="n" seed="21"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="1.5" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <filter id="xh-brush-filter-05" x="-10%" y="-10%" width="120%" height="120%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.1" numOctaves="3" result="n" seed="15"/>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+            <mask id="xh-reveal-mask-05" maskUnits="userSpaceOnUse">
+              <path class="xh-brush-path" pathLength="100" stroke-width="125" filter="url(#xh-brush-filter-05)" d="M -40 30 L 840 10 L -30 120 L 840 110 L -30 220 L 840 210"/>
+            </mask>
+            <style>
+              .s05-line   { fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+              .s05-thin   { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+              .s05-red    { fill: none; stroke: #e04f33; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+              .s05-orange { fill: none; stroke: #d97706; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+              .s05-blue   { fill: none; stroke: var(--dev-accent, #2563eb); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+              .s05-note   { font-family: "Segoe Print", "Bradley Hand", "KaiTi", "STKaiti", "PingFang SC", cursive, sans-serif; font-size: 14px; font-weight: 600; }
+              .s05-pkg    { font-family: "Segoe Print", "Bradley Hand", sans-serif; font-size: 13px; font-weight: 700; }
+              .s05-gear   { animation: s05-spin 1.4s steps(1, end) infinite; transform-box: fill-box; transform-origin: center; }
+              .s05-xh1    { animation: s05-nod 1.4s steps(1, end) infinite; transform-box: fill-box; transform-origin: center bottom; }
+              .s05-xh2    { animation: s05-lean 1.4s steps(1, end) infinite; transform-box: fill-box; transform-origin: center bottom; }
+              .s05-flash  { animation: s05-f3 1.4s steps(1, end) infinite; }
+              .s05-p1     { animation: s05-pkg1 1.4s steps(1, end) infinite; }
+              .s05-p2     { animation: s05-pkg2 1.4s steps(1, end) infinite; }
+              .s05-p3     { animation: s05-pkg3 1.4s steps(1, end) infinite; }
+              @keyframes s05-spin { 0% { transform: rotate(0deg); } 25% { transform: rotate(15deg); } 50% { transform: rotate(30deg); } 75% { transform: rotate(45deg); } 100% { transform: rotate(60deg); } }
+              @keyframes s05-nod  { 0% { transform: translateY(0); } 25% { transform: translateY(-2px); } 50% { transform: translateY(1px); } 75% { transform: translateY(-2px); } 100% { transform: translateY(0); } }
+              @keyframes s05-lean { 0% { transform: rotate(0deg); } 25% { transform: rotate(-4deg); } 50% { transform: rotate(0deg); } 75% { transform: rotate(3deg); } 100% { transform: rotate(0deg); } }
+              @keyframes s05-f3   { 0% { opacity: 0; } 50% { opacity: 1; } 75% { opacity: 0; } 100% { opacity: 0; } }
+              @keyframes s05-pkg1 { 0% { opacity: 1; transform: scale(1.06); } 25% { opacity: 0.7; transform: scale(1); } 100% { opacity: 0.7; transform: scale(1); } }
+              @keyframes s05-pkg2 { 0% { opacity: 0.35; } 25% { opacity: 1; transform: scale(1.06); } 50% { opacity: 0.7; transform: scale(1); } 100% { opacity: 0.7; transform: scale(1); } }
+              @keyframes s05-pkg3 { 0% { opacity: 0.35; } 50% { opacity: 1; transform: scale(1.06); } 75% { opacity: 0.85; transform: scale(1); } 100% { opacity: 0.85; transform: scale(1); } }
+            </style>
+          </defs>
+          <g filter="url(#xh-sketch-05)" mask="url(#xh-reveal-mask-05)">
+            <rect x="96" y="170" width="468" height="18" rx="9" class="s05-line"/>
+            <circle cx="116" cy="179" r="3.5" class="s05-thin"/>
+            <circle cx="220" cy="179" r="3.5" class="s05-thin"/>
+            <circle cx="330" cy="179" r="3.5" class="s05-thin"/>
+            <circle cx="440" cy="179" r="3.5" class="s05-thin"/>
+            <circle cx="542" cy="179" r="3.5" class="s05-thin"/>
+            <g class="s05-xh1">
+              <path d="M 48 118 C 47 100, 74 100, 73 118 L 72 152 C 72 158, 49 158, 49 152 Z" fill="currentColor"/>
+              <circle cx="60" cy="117" r="2" fill="var(--dev-bg, #f3efe6)"/>
+              <circle cx="67" cy="117" r="2" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 55 155 L 51 188 L 46 188" class="s05-line"/>
+              <path d="M 66 155 L 70 188 L 76 188" class="s05-line"/>
+              <path d="M 71 134 L 94 136 M 71 144 L 94 146" class="s05-line"/>
+            </g>
+            <g class="s05-gear">
+              <circle cx="112" cy="142" r="14" class="s05-blue"/>
+              <circle cx="112" cy="142" r="5" class="s05-blue"/>
+              <path d="M 112 122 L 112 128 M 112 156 L 112 162 M 92 142 L 98 142 M 126 142 L 132 142 M 98 128 L 102 132 M 122 152 L 126 156 M 126 128 L 122 132 M 102 152 L 98 156" class="s05-blue"/>
+            </g>
+            <path d="M 152 152 L 176 152 M 170 148 L 178 152 L 170 156" class="s05-orange"/>
+            <path d="M 192 170 L 192 78 L 236 78 L 236 170" class="s05-red"/>
+            <path d="M 200 170 L 200 88 L 228 88 L 228 170" class="s05-red"/>
+            <rect x="254" y="138" width="32" height="32" rx="3" class="s05-line"/>
+            <path d="M 262 149 L 278 149 M 262 159 L 274 159" class="s05-thin"/>
+            <g class="s05-xh2">
+              <path d="M 310 104 C 309 86, 336 86, 335 104 L 334 138 C 334 144, 311 144, 311 138 Z" fill="currentColor"/>
+              <circle cx="318" cy="103" r="2" fill="var(--dev-bg, #f3efe6)"/>
+              <circle cx="326" cy="103" r="2" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 317 141 L 313 170 L 308 170" class="s05-line"/>
+              <path d="M 328 141 L 332 170 L 337 170" class="s05-line"/>
+              <path d="M 312 122 L 296 134" class="s05-line"/>
+              <circle cx="286" cy="136" r="10" fill="var(--dev-bg, #f3efe6)" stroke="currentColor" stroke-width="2"/>
+              <line x1="294" y1="143" x2="302" y2="150" class="s05-line"/>
+            </g>
+            <rect x="376" y="138" width="32" height="32" rx="3" class="s05-line"/>
+            <path d="M 384 149 L 400 149 M 384 159 L 396 159" class="s05-thin"/>
+            <g>
+              <path d="M 454 104 C 453 86, 480 86, 479 104 L 478 138 C 478 144, 455 144, 455 138 Z" fill="currentColor"/>
+              <circle cx="462" cy="103" r="2" fill="var(--dev-bg, #f3efe6)"/>
+              <circle cx="470" cy="103" r="2" fill="var(--dev-bg, #f3efe6)"/>
+              <path d="M 461 141 L 457 170 L 452 170" class="s05-line"/>
+              <path d="M 472 141 L 476 170 L 481 170" class="s05-line"/>
+              <path d="M 456 122 L 438 119" class="s05-line"/>
+              <rect x="418" y="108" width="24" height="18" rx="2" fill="var(--dev-bg, #f3efe6)" stroke="currentColor" stroke-width="1.9"/>
+              <circle cx="428" cy="117" r="4.5" class="s05-thin"/>
+            </g>
+            <g class="s05-flash">
+              <path d="M 412 104 L 398 94 M 410 116 L 392 116 M 412 128 L 398 136" class="s05-blue"/>
+              <polygon points="402,115 410,111 408,118 414,122 405,121" fill="#d97706"/>
+            </g>
+            <path d="M 572 174 Q 608 110 652 60" class="s05-orange"/>
+            <path d="M 644 62 L 654 58 L 652 69" class="s05-orange"/>
+            <path d="M 574 179 L 650 124" class="s05-orange"/>
+            <path d="M 640 123 L 652 123 L 646 133" class="s05-orange"/>
+            <path d="M 572 184 Q 610 194 652 194" class="s05-orange"/>
+            <path d="M 643 188 L 654 194 L 643 200" class="s05-orange"/>
+            <g class="s05-p1" style="transform-box: fill-box; transform-origin: center;">
+              <rect x="662" y="34" width="76" height="40" rx="4" class="s05-line"/>
+              <path d="M 662 46 L 738 46 M 700 34 L 700 46" class="s05-thin"/>
+              <text x="700" y="66" text-anchor="middle" fill="currentColor" class="s05-pkg">Win</text>
+            </g>
+            <g class="s05-p2" style="transform-box: fill-box; transform-origin: center;">
+              <rect x="662" y="102" width="76" height="40" rx="4" class="s05-line"/>
+              <path d="M 662 114 L 738 114 M 700 102 L 700 114" class="s05-thin"/>
+              <text x="700" y="134" text-anchor="middle" fill="currentColor" class="s05-pkg">macOS</text>
+            </g>
+            <g class="s05-p3" style="transform-box: fill-box; transform-origin: center;">
+              <rect x="662" y="170" width="76" height="40" rx="4" class="s05-line"/>
+              <path d="M 662 182 L 738 182 M 700 170 L 700 182" class="s05-thin"/>
+              <text x="700" y="202" text-anchor="middle" fill="currentColor" class="s05-pkg">CEP</text>
+            </g>
+          </g>
+          <text x="112" y="72" text-anchor="middle" fill="var(--dev-accent, #2563eb)" class="s05-note xh-note-reveal" data-i18n="dev.svg.ci.dev">Dev</text>
+          <text x="214" y="62" text-anchor="middle" fill="#e04f33" class="s05-note xh-note-reveal" data-i18n="dev.svg.ci.l1">L1 守卫</text>
+          <text x="458" y="64" text-anchor="middle" fill="var(--dev-accent, #2563eb)" class="s05-note xh-note-reveal" data-i18n="dev.svg.ci.snap">自动截图</text>
+          <text x="598" y="48" text-anchor="middle" fill="#e04f33" class="s05-note xh-note-reveal" data-i18n="dev.svg.ci.release">CI/CD 发版</text>
+        </svg>
+      </div>
+
+      <div class="dev-pipeline">
+        <div class="dev-pipe-step hand-write">
+          <div class="dev-pipe-step__head">
+            <span class="dev-pipe-step__no">01</span>
+            <h3 data-i18n="dev.wf1Title">多种 Dev 模式与 Mockup</h3>
+          </div>
+          <p data-i18n="dev.wf1Desc">支持 Web UI、Electron 桌面端、AE CEP（独立 .dev 热重载与 ?mock=1 合成树示例），并提供带桌面/AE 外壳的 Mockup 展示模式。</p>
+        </div>
+        <div class="dev-pipe-step hand-write">
+          <div class="dev-pipe-step__head">
+            <span class="dev-pipe-step__no">02</span>
+            <h3 data-i18n="dev.wf2Title">L1 脚本本机验证</h3>
+          </div>
+          <p data-i18n="dev.wf2Desc">内置 L1 自动化守卫脚本，本机验证 APNG 质量链路、体积闸、序列分组、Bridge path 边界与 CEP 兼容静态检查。</p>
+        </div>
+        <div class="dev-pipe-step hand-write">
+          <div class="dev-pipe-step__head">
+            <span class="dev-pipe-step__no">03</span>
+            <h3 data-i18n="dev.wf4Title">Playwright 自动截图同步</h3>
+          </div>
+          <p data-i18n="dev.wf4Desc">通过 sync-screenshots.js --capture 自动重拍桌面端与 CEP 界面，同步更新 README 与落地页截图资源。</p>
+        </div>
+        <div class="dev-pipe-step hand-write">
+          <div class="dev-pipe-step__head">
+            <span class="dev-pipe-step__no">04</span>
+            <h3 data-i18n="dev.wf5Title">Electron / AE 真机宿主验收</h3>
+          </div>
+          <p data-i18n="dev.wf5Desc">在真实桌面端与 After Effects 面板中完成合成读取、序列渲染、系统级安装与静默更新全链路验收。</p>
+        </div>
+        <div class="dev-pipe-step hand-write">
+          <div class="dev-pipe-step__head">
+            <span class="dev-pipe-step__no">05</span>
+            <h3 data-i18n="dev.wf3Title">多版本完整 CI/CD 发版</h3>
+          </div>
+          <p data-i18n="dev.wf3Desc">覆盖 Windows NSIS 安装版/便携版、macOS arm64/x64 .pkg 与 CEP 扩展包，配合 Release 文案与变更范围门禁自动发布。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部 CTA -->
+    <section class="dev-cta">
+      <div class="dev-clone-box hand-write">
+        <code id="dev-clone-cmd">git clone https://github.com/yancongya/iSparta-next.git</code>
+        <button type="button" class="dev-clone-btn" id="dev-clone-copy" data-i18n="dev.cloneCopy">复制</button>
+      </div>
+      <div class="dev-cta__actions">
+        <a class="dev-btn dev-btn--primary" href="https://github.com/yancongya/iSparta-next" target="_blank" rel="noopener" data-i18n="dev.ctaGh">★ Star on GitHub</a>
+        <a class="dev-btn dev-btn--ghost" href="../" data-i18n="dev.ctaHome">返回产品主页</a>
+        <a class="dev-btn dev-btn--ghost" id="dev-dl-latest" href="../#download">下载最新版本 v3.10.5</a>
+        <button type="button" class="dev-btn dev-btn--ghost" id="open-demo-modal" data-i18n="dev.ctaDemo">在线交互式 Demo</button>
+      </div>
+    </section>
+
+    <!-- 交互式 Demo 弹窗（支持桌面端 / AE CEP 切换） -->
+    <div class="dev-modal" id="dev-modal" hidden role="dialog" aria-modal="true" aria-label="Interactive Demo">
+      <div class="dev-modal__dialog">
+        <div class="dev-modal__bar">
+          <div class="dev-modal__tabs">
+            <button type="button" class="dev-modal__tab is-active" data-demo-tab="desktop">Desktop</button>
+            <button type="button" class="dev-modal__tab" data-demo-tab="cep">AE CEP</button>
+          </div>
+          <button type="button" class="dev-modal__close" id="close-demo-modal" aria-label="Close">×</button>
+        </div>
+        <div class="dev-modal__body">
+          <iframe class="dev-modal__frame" id="demo-frame" title="iSparta-next Desktop Demo"></iframe>
+          <iframe class="dev-modal__frame" id="cep-frame" title="iSparta-next AE CEP Mockup" hidden></iframe>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-inner">
+      <div class="foot-brand">
+        <p class="foot-logo">ISPARTA<span>-next</span></p>
+        <p class="foot-note" data-i18n="foot.note">开源动图转换工作台。桌面拖文件批量转，AE 里直接导出合成。</p>
+      </div>
+      <nav class="foot-cols" data-i18n-aria="a11y.foot" aria-label="footer">
+        <div class="foot-col">
+          <p class="foot-col__t" data-i18n="foot.c1t">项目</p>
+          <a href="https://github.com/yancongya/iSparta-next" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/yancongya/iSparta-next/blob/master/LICENSE" target="_blank" rel="noopener" data-i18n="foot.license">许可证：MIT</a>
+          <a href="../../README.md">README</a>
+        </div>
+        <div class="foot-col">
+          <p class="foot-col__t" data-i18n="foot.c2t">下载</p>
+          <a href="https://github.com/yancongya/iSparta-next/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/yancongya/iSparta-next/releases/latest/download/isparta-next-win-x64.exe" target="_blank" rel="noopener">Windows</a>
+          <a href="https://github.com/yancongya/iSparta-next/releases/latest/download/isparta-next-mac-arm64.pkg" target="_blank" rel="noopener">macOS</a>
+        </div>
+        <div class="foot-col">
+          <p class="foot-col__t" data-i18n="foot.c3t">文档</p>
+          <a href="../#about" data-i18n="nav.about">关于</a>
+          <a href="../#shots" data-i18n="nav.shots">界面</a>
+          <a href="../#ae" data-i18n="nav.ae">AE 扩展</a>
+          <a href="./" data-i18n="nav.dev">开发</a>
+        </div>
+        <div class="foot-col">
+          <p class="foot-col__t" data-i18n="foot.c4t">联系</p>
+          <a href="mailto:admin@itycon.cn" data-i18n="foot.contact">admin@itycon.cn</a>
+          <a href="https://github.com/yancongya/iSparta-next/issues" target="_blank" rel="noopener" data-i18n="foot.issue">问题反馈</a>
+        </div>
+      </nav>
+    </div>
+
+    <div class="foot-legal">
+      <p class="mono" data-i18n="foot.copyright">Copyright © 2026 iSparta-next · MIT License</p>
+    </div>
+  </footer>
+
+  <script src="../i18n.js"></script>
+  <script src="./dev.js"></script>
+</body>
+</html>
