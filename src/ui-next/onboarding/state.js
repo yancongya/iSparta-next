@@ -117,9 +117,10 @@ export function shouldAutoOpen () {
  */
 export function open () {
   const ipc = hostIpc()
+  const isBrowser = typeof window !== 'undefined' && !(window.process && window.process.versions && window.process.versions.electron)
   // 升级复播 → 轻量「更新说明」；首装 → 完整引导。桌面独立窗也带上 mode 便于后续分流。
   state.mode = isUpgradeReplay() ? 'upgrade' : 'first'
-  if (hostAdapter.kind === 'electron' && ipc && typeof ipc.send === 'function') {
+  if (!isBrowser && hostAdapter.kind === 'electron' && ipc && typeof ipc.send === 'function') {
     try {
       ipc.send('onboarding:open')
       return
@@ -130,7 +131,8 @@ export function open () {
 
 export function close () {
   const ipc = hostIpc()
-  if (hostAdapter.kind === 'electron' && ipc && typeof ipc.send === 'function') {
+  const isBrowser = typeof window !== 'undefined' && !(window.process && window.process.versions && window.process.versions.electron)
+  if (!isBrowser && hostAdapter.kind === 'electron' && ipc && typeof ipc.send === 'function') {
     try {
       ipc.send('onboarding:close')
     } catch (e) { /* ignore */ }
