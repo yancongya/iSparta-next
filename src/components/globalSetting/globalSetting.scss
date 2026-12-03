@@ -158,6 +158,11 @@
     border: 1px solid var(--is-border);
     border-radius: var(--is-r-md);
     background: var(--is-inset);
+    // CEP 窄面板下 6 个按钮一行放不下：允许收缩到父级宽度并换行，
+    // 否则 inline-flex 的 min-width:auto 会顶出容器、触发弹窗横向滚动。
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
   }
 
   .gs-toolbar__btn {
@@ -482,6 +487,74 @@ html.is-cep .gs-dialog .gs-tabs-bar .is-segmented__item {
 // 严格 CEP 门控，见 AGENTS.md §8.2 / docs/CEP-UPGRADE-SCOPE.md
 // --------------------------------------------------------------------------
 html.is-cep {
+  // CEP 面板可见宽约 220px，桌面「左标签 + 右控件」在这里不成立：压窄标签
+  // 只是把横向溢出换成纵向折行（语言选项一行一个、长标签折三行）。
+  // 统一改为 stack：标签独占一行、控件全宽，分段选择器 / Toolbar 自然回到单行。
+  .gs-dialog .is-form-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--is-s-1);
+  }
+
+  .gs-dialog .is-form-item__label {
+    width: auto;
+    flex: none;
+    min-height: 0;
+    justify-content: flex-start;
+    text-align: left;
+    white-space: normal;
+    line-height: 1.3;
+  }
+
+  .gs-dialog .is-form-item__body {
+    width: 100%;
+  }
+
+  // 双列并排字段（压缩 tab 的 route / quality / dithering）窄面板下每列不足 110px，
+  // 同样改单列 + cell 内上下排布，标签与控件都拿满宽度。
+  .gs-dialog .gs-pair {
+    grid-template-columns: 1fr;
+  }
+
+  .gs-dialog .gs-pair__cell {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--is-s-1);
+  }
+
+  .gs-dialog .gs-pair__label {
+    max-width: none;
+  }
+
+  .gs-dialog .gs-pair__ctrl {
+    justify-content: flex-start;
+  }
+
+  // 分段选择器自身已 flex-wrap，但 flex:none 让它不随容器收缩，
+  // 窄面板下整组（语言 / 外观）会顶出 body 被 overflow-x:hidden 裁掉。
+  // 限宽后收紧 sm 按钮的最小宽与内边距，让选项在 190px 内排成一行。
+  // 只作用于设置面板，tab 栏的同类按钮由上方 .gs-tabs-bar 规则单独控制。
+  .gs-dialog .is-segmented {
+    max-width: 100%;
+  }
+
+  .gs-dialog .is-segmented--sm .is-segmented__item {
+    min-width: 36px;
+    padding: 0 var(--is-s-1);
+  }
+
+  // 调试日志行「开关 + 端口框 + 复制按钮」固定宽，窄面板下换行避免复制按钮被裁。
+  .gs-dialog .gs-debug-row {
+    flex-wrap: wrap;
+  }
+
+  // 工具栏在 CEP 下独占一行，铺满可用宽度；按钮沿整行均匀分布，
+  // 不再缩成内容宽（inline-flex 默认只包住按钮，右侧留一截空白）。
+  .gs-dialog .gs-toolbar {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   // 关于区「当前版本 + 更新日志」与「检查更新」两组都是「标签 + 按钮」，
   // 双列网格下前一格控件多一个，flex-wrap 会把按钮甩到下一行、与右列参差错位。
   // CEP 面板窄，改为单列：每条各占一行，按钮统一 flex-end 右对齐。
@@ -513,9 +586,16 @@ html.is-cep {
     width: 100%;
     height: calc(100vh - 12px);
     max-height: calc(100vh - 12px);
+    // 面板已铺满 CEP 可用区，外层的 1px 描边 + 投影只剩一圈多余轮廓，去掉。
+    // 桌面端仍保留 is-dialog__panel 的默认边框/阴影，不受影响。
+    border: none;
+    box-shadow: none;
 
     .is-dialog__body {
       overflow-y: auto;
+      // 兜底：极窄面板下即便标签/按钮已收缩，长文案也不该把弹窗撑出横向滚动条。
+      // 只在 CEP 门控内生效，桌面 560px 弹窗不受影响。
+      overflow-x: hidden;
     }
   }
 }

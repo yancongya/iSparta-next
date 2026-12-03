@@ -351,6 +351,7 @@ module.exports = {
     "refreshCompsTip":"重新读取 AE 当前工程的合成列表；AE 里新建、改名或删除合成后点这里同步",
     "refreshCompsLocked":"转换进行中，暂不能刷新合成列表",
     "refreshCompsDone":"合成列表已刷新",
+    "refreshCompsTiming":"读取 {n} 个合成，耗时 {ms} 毫秒",
     "compTreeAdd":"加入任务（{n}）",
     "compTreeHint":"勾选合成后加入任务列表；可拖出行到列表添加",
     "compTreeEmpty":"无合成（请打开工程后点刷新）",

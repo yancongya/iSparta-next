@@ -95,14 +95,20 @@
     <section v-else class="ib-ws">
       <div class="ib-main">
         <div class="ib-main__list">
+          <!-- 两个视图常驻：切换只改显隐，不销毁实例，避免重建惰性估算调度器 /
+               重新读工程树。桌面端（supportsCompImport=false）仍不创建 comp-tree。 -->
           <comp-tree
-            v-if="supportsCompImport && compTreeOpen"
+            v-if="supportsCompImport"
+            v-show="compTreeOpen"
             @add="onCompTreeAdd"
             @close="compTreeOpen = false"
             @select="onCompSelect"
             @configure="onCompConfigure"
           />
-          <project-list v-else></project-list>
+          <project-list
+            ref="projectList"
+            v-show="!(supportsCompImport && compTreeOpen)"
+          ></project-list>
         </div>
         <sort-bar></sort-bar>
       </div>
@@ -514,9 +520,9 @@ export default {
       const enabled = (this.toolbarLayout && this.toolbarLayout.enabled) || {}
       return ids.filter((id) => enabled[id] !== false)
     },
-    toolEnabled (id) {
+    toolEnabled () {
       const enabled = (this.toolbarLayout && this.toolbarLayout.enabled) || {}
-      return enabled[id] !== false
+      return (id) => enabled[id] !== false
     },
     updateState () {
       return updateService.getUpdateState()
@@ -696,11 +702,12 @@ export default {
       }
       this.refreshingComps = true
       try {
-        await this.loadAllCompsAsTasks()
-        if (this.compTreeOpen && this.$root && this.$root.eventBus) {
-          this.$root.eventBus.$emit('comp-tree-refresh')
-        }
-        notice.success(this.$t('refreshCompsDone'))
+        // loadAllCompsAsTasks 内部已 emit 带 list 的 comp-tree-refresh（合成树直接用该 list，
+        // 不再读盘）。这里原先又 emit 一次无参事件，导致整棵工程树被多读一遍；去掉后
+        // 一次刷新只读一次，计时也能覆盖完整链路。
+        const result = await this.loadAllCompsAsTasks()
+        if (!result) return
+        notice.success(this.$t('refreshCompsDone'), this.$t('refreshCompsTiming', { ms: result.ms, n: result.count }))
       } finally {
         this.refreshingComps = false
       }
@@ -878,10 +885,17 @@ export default {
      */
     loadAllCompsAsTasks () {
       var src = getSourceAdapter()
-      if (!src || typeof src.list !== 'function') return Promise.resolve()
-      if (this.$store.state.locked || this._compRefreshInFlight) return Promise.resolve()
+      if (!src || typeof src.list !== 'function') return Promise.resolve(null)
+      if (this.$store.state.locked || this._compRefreshInFlight) return Promise.resolve(null)
       var store = this.$store
       var self = this
+      // 刷新耗时统计：覆盖「读工程状态 → 读整棵合成树 → 重建任务表 → 通知合成树」全链路。
+      // 只有真正执行的刷新才带结果对象（{ok,count,ms}）；locked / 刷新中被跳过时返回 null，
+      // 调用方据此决定是否弹 toast，避免把「没刷新」也报成一次耗时。
+      var now = (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
+        ? function () { return performance.now() }
+        : function () { return Date.now() }
+      var t0 = now()
       var statusFn = src.getProjectStatus
       var statusP = (typeof statusFn === 'function')
         ? Promise.resolve(statusFn()).catch(function () { return { ok: false, code: 'error' } })
@@ -897,9 +911,10 @@ export default {
         self.projectStatusMsg = ''
         return src.list()
       }).then(function (comps) {
-        if (store.state.locked) return
+        if (store.state.locked) return null
         // CEP 实时同步：AE 当前合成列表整表替换 Comp 任务（含删除/重命名）；空列表也清空
         var gen = (comps && comps.length) ? src.toItems(comps) : []
+        var count = (comps && comps.length) || 0
         var selected = []
         var activeProjectPath = comps && comps.length ? String(comps[0].projectPath || '') : null
         var beforeItems = store.getters.getterItems || []
@@ -915,10 +930,14 @@ export default {
         if (self.compTreeOpen && self.$root && self.$root.eventBus) {
           self.$root.eventBus.$emit('comp-tree-refresh', comps || [])
         }
+        return { ok: true, count: count }
       }).catch(function () {
         self.projectStatusMsg = self.$t('compScanFailed')
-      }).then(function () {
+        return null
+      }).then(function (result) {
         if (self._compRefreshInFlight === refreshPromise) self._compRefreshInFlight = null
+        if (result && result.ok) result.ms = Math.max(0, Math.round(now() - t0))
+        return result || null
       })
       this._compRefreshInFlight = refreshPromise
       return refreshPromise
@@ -942,16 +961,17 @@ export default {
         this.onPickComps()
       }
     },
-    /** 视图切换：单按钮 toggle（任务列表 ↔ 合成树），纯 UI 状态，不触发数据重载 */
+    /** 视图切换：单按钮 toggle（任务列表 ↔ 合成树），纯 UI 显隐，不触发数据重载 */
     toggleView () {
       this.compTreeOpen = !this.compTreeOpen
-      if (this.compTreeOpen) {
-        this.$nextTick(() => {
-          if (this.$root && this.$root.eventBus) {
-            this.$root.eventBus.$emit('comp-tree-refresh')
-          }
-        })
-      }
+      // 两个视图常驻后缓存不会清，但隐藏的列表封面轮播仍在跑定时器；
+      // 这里停掉后台空转，切回时再启动。comp-tree 的惰性估算同理随实例保留。
+      this.$nextTick(() => {
+        var pl = this.$refs.projectList
+        if (!pl) return
+        if (this.compTreeOpen && typeof pl.stopThumbPlay === 'function') pl.stopThumbPlay()
+        if (!this.compTreeOpen && typeof pl.startThumbPlay === 'function') pl.startThumbPlay()
+      })
     },
     /** PAG 式：独立 OS 窗口（不撑开侧栏） */
     onCompConfigure (node) {
@@ -1215,7 +1235,12 @@ export default {
     onPick (e) {
       // CEP：空面板点击 = 刷新扫描合成列表（不是粘贴/选文件）
       if (this.supportsCompImport) {
-        this.loadAllCompsAsTasks()
+        var self = this
+        this.loadAllCompsAsTasks().then(function (result) {
+          if (result && result.ok) {
+            notice.success(self.$t('refreshCompsDone'), self.$t('refreshCompsTiming', { ms: result.ms, n: result.count }))
+          }
+        })
         return
       }
       var ipc = window.ispartaAPI && window.ispartaAPI.ipc

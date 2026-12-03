@@ -351,6 +351,7 @@ module.exports = {
     "refreshCompsTip":"Re-read the composition list of the current AE project; click after adding, renaming or deleting comps in AE",
     "refreshCompsLocked":"Cannot refresh comps while a conversion is running",
     "refreshCompsDone":"Comps refreshed",
+    "refreshCompsTiming":"Read {n} comps in {ms} ms",
     "compTreeAdd":"Add to list ({n})",
     "compTreeHint":"Check comps to add them as tasks; drag a row into the list to add",
     "compTreeEmpty":"No compositions (open a project, then refresh)",
