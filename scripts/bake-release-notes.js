@@ -15,6 +15,10 @@ const ROOT = path.join(__dirname, '..')
 const SRC_DIR = path.join(ROOT, '.github', 'release-notes')
 const OUT_FILE = path.join(ROOT, 'src', 'generated', 'releaseNotes.js')
 const FILE_RE = /^v(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\.md$/
+// 双语约定自 v3.10.3 起生效（见 AGENTS.md「发版双语与便携版约定」）。
+// 该版本及以后缺英文段属于文案缺陷，烘焙阶段直接失败，禁止静默回退中文；
+// 更早的历史版本是约定前发布的，保留中文兜底但显式告警，避免重烘焙被历史数据卡住。
+const MIN_BILINGUAL_VERSION = '3.10.3'
 
 function splitSemver (v) {
   var s = String(v).replace(/^v/i, '')
@@ -34,6 +38,23 @@ function compareVersion (a, b) {
   return 0
 }
 
+/**
+ * 取某版本的英文段。新版本（>= MIN_BILINGUAL_VERSION）缺英文段抛错；
+ * 历史版本缺段则中文兜底并告警（不静默）。
+ */
+function englishOf (version, raw, match) {
+  if (match) { return match[1].trim() }
+  if (compareVersion(version, MIN_BILINGUAL_VERSION) >= 0) {
+    throw new Error(
+      'v' + version + ' 缺少 <!-- RELEASE_EN_START -->/<!-- RELEASE_EN_END --> 英文段，' +
+      '或英文段为空。双语 Release 自 v' + MIN_BILINGUAL_VERSION + ' 起为强制要求，' +
+      '已拒绝静默回退中文。请补齐 .github/release-notes/v' + version + '.md 末尾的英文概要。'
+    )
+  }
+  console.warn('WARN v' + version + ' 无英文段（双语约定前历史版本，沿用中文兜底）')
+  return raw
+}
+
 function main () {
   var files = fs.readdirSync(SRC_DIR)
   var versions = []
@@ -49,8 +70,10 @@ function main () {
   versions.forEach(function (v) {
     var raw = fs.readFileSync(path.join(SRC_DIR, 'v' + v + '.md'), 'utf8')
     var m = raw.match(enRe)
+    // v3.10.0 等更老的数据仍会回退中文（历史已发布，不阻断重烘焙）；
+    // v3.10.3+ 缺段则由 englishOf 抛错，避免英文环境再次静默显示中文。
+    notesEn[v] = englishOf(v, raw, m)
     notes[v] = raw
-    notesEn[v] = m ? m[1].trim() : raw
   })
 
   var body = [
@@ -70,4 +93,6 @@ function main () {
   console.log('wrote', path.relative(ROOT, OUT_FILE), 'versions=', versions.length)
 }
 
-main()
+if (require.main === module) { main() }
+
+module.exports = { englishOf, compareVersion, MIN_BILINGUAL_VERSION }

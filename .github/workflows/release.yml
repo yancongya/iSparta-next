@@ -107,7 +107,12 @@ jobs:
             process.exit(1)
           }
           const notes = fs.readFileSync(notesPath, 'utf8')
-          const required = ['## 更新到 {{TAG}}', '<details>', '<summary>详细说明</summary>', '<!-- RELEASE_INSTALLERS -->', '<!-- RELEASE_CHANGELOG -->', '</details>']
+          // 双语正文：中文概要/详情 + 英文概要（RELEASE_EN_START/END）都必须在写版本前齐备。
+          const required = [
+            '## 更新到 {{TAG}}', '<details>', '<summary>详细说明</summary>',
+            '<!-- RELEASE_INSTALLERS -->', '<!-- RELEASE_CHANGELOG -->', '</details>',
+            '<!-- RELEASE_EN_START -->', '## Update to {{TAG}}', '<!-- RELEASE_EN_END -->'
+          ]
           const missing = required.filter(marker => !notes.includes(marker))
           if (missing.length) {
             console.error('Release notes are missing required structure: ' + missing.join(', '))
@@ -116,6 +121,15 @@ jobs:
           const highlights = notes.split('<details>')[0].split('\n').filter(line => /^-\s+\S/.test(line))
           if (highlights.length < 3 || highlights.length > 6) {
             console.error(`Release notes need 3–6 user-facing highlights (found ${highlights.length})`)
+            process.exit(1)
+          }
+          // 中英概要条数必须一致：防止英文段写成半截或漏条目却仍通过门禁。
+          const enBlock = notes.match(/<!--\s*RELEASE_EN_START\s*-->([\s\S]*?)<!--\s*RELEASE_EN_END\s*-->/)
+          const enHighlights = enBlock
+            ? enBlock[1].split('\n').filter(line => /^-\s+\S/.test(line))
+            : []
+          if (enHighlights.length !== highlights.length) {
+            console.error(`Release notes English highlights (${enHighlights.length}) must match Chinese (${highlights.length})`)
             process.exit(1)
           }
 
@@ -187,8 +201,9 @@ jobs:
           TAG: ${{ steps.bump.outputs.tag }}
         run: git rev-parse --verify "refs/tags/${TAG}^{commit}" >/dev/null
 
+      # dry_run 也拼装：日志/artifact 里能看到含下载表格与 compare 链接的完整正文，
+      # 便于发版前核对双语概要+详情+表格。publish job 有 published=='true' 门控，dry_run 不会真发布。
       - name: Assemble editorial release notes
-        if: ${{ inputs.dry_run != true }}
         id: notes
         env:
           VERSION: ${{ steps.bump.outputs.version }}
@@ -230,6 +245,24 @@ jobs:
           if (/<!-- RELEASE_(INSTALLERS|CHANGELOG) -->/.test(notes)) {
             throw new Error('Release note placeholders were not fully assembled')
           }
+          // 拼装后正文完整性：中英概要 + 详情 + 下载表格（8 行资产）+ compare 链接缺一即中止。
+          // dry_run 也跑本步，日志里的 PASS 行就是「真实双语 Release 正文」的证明。
+          const zhHead = notes.split('<details>')[0]
+          const enBlock = notes.match(/<!--\s*RELEASE_EN_START\s*-->([\s\S]*?)<!--\s*RELEASE_EN_END\s*-->/)
+          const countBullets = (s) => s.split('\n').filter(l => /^-\s+\S/.test(l)).length
+          const checks = {
+            chineseHeadline: notes.includes(`## 更新到 ${tag}`),
+            englishHeadline: notes.includes(`## Update to ${tag}`),
+            detailBody: /<details>[\s\S]*?<summary>详细说明<\/summary>[\s\S]*?<\/details>/.test(notes),
+            downloadTable: (notes.match(/^\| (Windows|Linux|macOS|AE CEP)/gm) || []).length >= 8,
+            changelogLink: notes.includes(previousTag ? `compare/${previousTag}...${tag}` : `/commits/${tag}`)
+          }
+          const missingChecks = Object.keys(checks).filter(k => !checks[k])
+          if (missingChecks.length) {
+            throw new Error('Assembled release notes failed integrity checks: ' + missingChecks.join(', '))
+          }
+          console.log('PASS bilingual release body: zh=' + countBullets(zhHead) + ' en=' +
+            countBullets(enBlock ? enBlock[1] : '') + ' table=8 detail=1 changelog=1')
           fs.writeFileSync('release-notes.md', notes)
           NODE
 
@@ -237,7 +270,6 @@ jobs:
           cat release-notes.md
 
       - name: Upload release notes
-        if: ${{ inputs.dry_run != true }}
         uses: actions/upload-artifact@v4
         with:
           name: release-notes

@@ -386,7 +386,8 @@ CEP 的 6 条合成任务虽共用同一 `tip.js`，却无法确认 CEP 下合�
 
 ### 发版双语与便携版约定（v3.10.3+）
 
-- **双语 Release 文案**：`.github/release-notes/vX.Y.Z.md` 末尾需附带 `<!-- RELEASE_EN_START -->...<!-- RELEASE_EN_END -->` 英文段，`scripts/bake-release-notes.js` 会同步烘焙 `RELEASE_NOTES_EN`，供 App 内更新弹窗与落地页自动识别当前语言。
+- **双语 Release 文案**：`.github/release-notes/vX.Y.Z.md` 末尾需附带 `<!-- RELEASE_EN_START -->...<!-- RELEASE_EN_END -->` 英文段，`scripts/bake-release-notes.js` 会同步烘焙 `RELEASE_NOTES_EN`，供 App 内更新弹窗与落地页自动识别当前语言。中文概要 3–6 条，英文概要条数必须与中文一致。
+- **双语正文三道门禁（v3.10.6+）**：① CI bump 阶段校验英文段标记 + 中英概要条数，缺段即中止（在写版本 / commit / tag 之前）；② `dry_run=true` 也执行 `Assemble editorial release notes` 并上传 `release-notes` artifact，拼装后校验中文/英文标题、详情折叠区、8 行下载表格、compare 链接，日志打 `PASS bilingual release body:`；`publish` job 仍有 `published=='true'` 门控，dry-run 不会真发布。③ 烘焙脚本 `englishOf()` 对 v3.10.3+ 缺英文段直接抛错，不再静默回退中文（更早历史版本仍兜底但告警）。本地核对用 `node scripts/release-bilingual.l1.js`（含负向对照）+ 本地拼装预演；发布后用 `gh api repos/yancongya/iSparta-next/releases/tags/vX.Y.Z --jq .body` 拉真实正文终检。
 - **Windows 便携双包**：`release.yml` 同时产出 NSIS 安装版、免安装便携 zip（`win-portable-x64.zip`）与单文件便携版（`win-portable-x64.exe`），下载表格使用双语表头并附带真实下载链接。
 
 
