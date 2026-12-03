@@ -501,13 +501,21 @@ export function prepareCompSequence (item, opts) {
     return 0
   }
 
+  // 轮询每 200ms 打一次盘，帧数没推进时 text / schedule 与上一帧完全相同；
+  // 不拦截就会每 200ms 写一次 store.editProcess，触发整棵任务表无谓重渲染。
+  // start / done / error 帧直接走 emitRenderProgress，不经这里，不会被吞。
+  let lastEmitKey = null
   function applyProgress (done, total, phase) {
     if (failed) { return }
     const t = Number(total) || expectedFrames || 0
     const d = Number(done) || 0
     if (d > maxDone) { maxDone = d }
+    const p = phase || 'progress'
+    const emitKey = p + '|' + maxDone + '|' + t
+    if (emitKey === lastEmitKey) { return }
+    lastEmitKey = emitKey
     emitRenderProgress(item, opts, {
-      phase: phase || 'progress',
+      phase: p,
       done: maxDone,
       total: t
     })

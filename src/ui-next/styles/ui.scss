@@ -1525,7 +1525,15 @@ body.is-scroll-locked {
   }
 }
 
-// CEP 窄面板：指标双卡改纵向堆叠，键值对标签收窄、原文块不再额外缩进
+// CEP 面板宽度不固定（约 280–360px），视口媒体查询未必命中；
+// 直接按宿主环境把指标双卡改纵向堆叠，源大小 / 目标数值才能完整显示不被 ellipsis 截断。
+// 桌面保留两列，仅窄视口由下面的媒体查询兜底。
+html.is-cep .is-tip-r__metrics {
+  grid-template-columns: 1fr;
+  gap: 5px;
+}
+
+// 窄视口：指标双卡改纵向堆叠，键值对标签收窄、原文块不再额外缩进
 // 气泡宽度已在 place() 按 window.innerWidth 收敛，这里只处理内部布局防溢出
 @media (max-width: 320px) {
   .is-tip-r__metrics { grid-template-columns: 1fr; }

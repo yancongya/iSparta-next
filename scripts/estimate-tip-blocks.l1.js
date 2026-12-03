@@ -132,14 +132,52 @@ function main () {
   const tipRaw = read('../src/ui-next/tip.js')
   {
     // normalize：纯文本字符串 → sig 等于文案本身（向后兼容）
+    // 富气泡签名由 blocksSig 生成（轻量拼接），必须与 normalize 一起抽取到 vm
+    const sigSrc = strip(tipRaw).match(/function blocksSig[\s\S]*?\n\}/)[0]
     const normSrc = strip(tipRaw).match(/function normalize[\s\S]*?\n\}/)[0]
     const ctx = { Array, JSON }
     vm.createContext(ctx)
-    vm.runInContext(normSrc + '\n;this.normalize = normalize', ctx, { filename: 'tip.normalize.l1.vm.js' })
+    vm.runInContext(sigSrc + '\n' + normSrc + '\n;this.normalize = normalize; this.blocksSig = blocksSig', ctx, { filename: 'tip.normalize.l1.vm.js' })
     const s = ctx.normalize('hello <b>&</b>')
     ok('tip: 纯文本 normalize 保持 sig=文案', s.sig === 'hello <b>&</b>' && s.text === 'hello <b>&</b>' && s.blocks === null, s)
     const o = ctx.normalize({ blocks: [{ type: 'foot', text: 'x' }] })
-    ok('tip: 结构化 normalize 用 JSON 签名', typeof o.sig === 'string' && o.sig.indexOf('foot') >= 0 && Array.isArray(o.blocks), o)
+    ok('tip: 结构化 normalize 用轻量签名', typeof o.sig === 'string' && o.sig.indexOf('foot') >= 0 && Array.isArray(o.blocks), o)
+    // 签名必须覆盖 renderBlocks 读取的所有字段：逐个字段改值，sig 都要跟着变，
+    // 否则「内容变了 sig 没变」会让悬停中的气泡不刷新（负向对照：漏字段即失败）。
+    const samples = [
+      { type: 'head', field: 'badge', a: 'A', b: 'B' },
+      { type: 'gauge', field: 'caption', a: '目标 1MB', b: '目标 2MB' },
+      { type: 'metrics', field: 'value', a: '1MB', b: '2MB', nested: 'items' },
+      { type: 'kvlist', field: 'mono', a: true, b: false, nested: 'items' },
+      { type: 'fmtlist', field: 'over', a: true, b: false, nested: 'items' },
+      { type: 'filelist', field: 'depthText', a: '8-bit', b: '', nested: 'items', ratio: true },
+      { type: 'sub', field: 'tone', a: 'accent', b: 'bad' },
+      { type: 'basis', field: 'text', a: 'Q20', b: 'Q30' },
+      { type: 'note', field: 'tone', a: 'info', b: 'warn' },
+      { type: 'hint', field: 'text', a: '甲', b: '乙' },
+      { type: 'foot', field: 'text', a: '甲', b: '乙' },
+      { type: 'stderr', field: 'text', a: '甲', b: '乙' }
+    ]
+    samples.forEach(function (sm) {
+      const mk = function (v) {
+        const b = { type: sm.type }
+        if (sm.nested) {
+          const it = { [sm.field]: v }
+          if (sm.ratio) it.ratio = { text: 'x', over: false, pct: 50 }
+          b.items = [it]
+        } else {
+          b[sm.field] = v
+        }
+        return [b]
+      }
+      const sigA = ctx.blocksSig(mk(sm.a))
+      const sigB = ctx.blocksSig(mk(sm.b))
+      ok('tip: 签名覆盖 ' + sm.type + '.' + sm.field, sigA !== sigB, { sigA, sigB })
+    })
+    // 同内容必须同签名（新对象、不同引用），否则每次渲染都会误判「变了」
+    const sameA = [{ type: 'metrics', items: [{ label: '源', value: '1MB' }] }]
+    const sameB = [{ type: 'metrics', items: [{ label: '源', value: '1MB' }] }]
+    ok('tip: 同内容不同对象签名相同', ctx.blocksSig(sameA) === ctx.blocksSig(sameB), null)
   }
   {
     // 反向源码守卫：渲染函数里禁止 innerHTML / outerHTML / insertAdjacentHTML

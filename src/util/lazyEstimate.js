@@ -10,7 +10,9 @@
 //
 // - get 命中缓存直接返回；miss 时登记待算并返回旧值（首帧为 null）
 // - 同一 key 只调度一次；stamp 变化触发重算
-// - requestIdleCallback 不可用（CEP/旧内核）时 setTimeout 兜底
+// - requestIdleCallback 不可用（CEP/旧内核）时 setTimeout 兜底：
+//   CEP 面板下批间让出一帧（16ms），避免多批估算以 setTimeout(0) 连着跑、期间 UI 不响应；
+//   其他无 RIC 的环境（桌面旧内核 / L1 沙箱）保持 setTimeout(0) 原行为
 // - 每批尽量控制在 1 个空闲片内，未算完自动排下一片
 
 export function createLazyEstimate (options) {
@@ -25,9 +27,14 @@ export function createLazyEstimate (options) {
   let disposed = false
 
   const hasRIC = typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function'
+  // CEP 内核无 requestIdleCallback，且面板窄、宿主（AE）进程忙：setTimeout(0) 会让
+  // 多批打盘估算连着跑满主线程，滚动/点击明显卡。批间让出一帧消化用户输入。
+  // 用 is-cep 类判定（cep/main.js 顶层注入），桌面与 L1 沙箱不受影响。
+  const isCep = typeof document !== 'undefined' && document.documentElement &&
+    document.documentElement.classList && document.documentElement.classList.contains('is-cep')
   const ric = hasRIC
     ? (fn) => window.requestIdleCallback(fn, { timeout: 1200 })
-    : (fn) => setTimeout(fn, 0)
+    : (fn) => setTimeout(fn, isCep ? 16 : 0)
 
   function flush (deadline) {
     queued = false

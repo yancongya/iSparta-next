@@ -34,6 +34,60 @@ function ensureHost () {
   return host
 }
 
+/**
+ * 富气泡稳定签名：只拼 renderBlocks 真正读到的字段，按 types 声明顺序展开。
+ * 原来用 JSON.stringify(blocks) 全量序列化，每次组件更新（如估算 flush 让所有行
+ * 重渲染）都要为每个可见角标序列化整棵对象树。这里按 block 类型精准取字段，
+ * 覆盖与渲染完全一致的字段集：漏一个就会「内容变了 sig 没变」导致气泡不刷新。
+ */
+function blocksSig (blocks) {
+  let s = ''
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]
+    if (!b || !b.type) continue
+    s += b.type + '\u0001'
+    switch (b.type) {
+      case 'head':
+        s += [b.tone, b.label, b.value, b.badge].join('\u0002') + '\u0001'
+        break
+      case 'gauge':
+        s += [b.ratio, b.caption, b.captionRight].join('\u0002') + '\u0001'
+        break
+      case 'metrics':
+      case 'kvlist':
+        ;(b.items || []).forEach(function (it) {
+          s += [it.label, it.value, it.tone, it.mono].join('\u0002') + '\u0003'
+        })
+        s += '\u0001'
+        break
+      case 'fmtlist':
+        ;(b.items || []).forEach(function (it) {
+          s += [it.format, it.value, it.over, it.overText].join('\u0002') + '\u0003'
+        })
+        s += '\u0001'
+        break
+      case 'filelist':
+        ;(b.items || []).forEach(function (it) {
+          const r = it.ratio || {}
+          s += [it.name, it.size, it.depthText, it.tone, r.text, r.over, r.pct].join('\u0002') + '\u0003'
+        })
+        s += '\u0001'
+        break
+      case 'sub':
+      case 'basis':
+      case 'note':
+        s += [b.text, b.tone].join('\u0002') + '\u0001'
+        break
+      case 'hint':
+      case 'foot':
+      case 'stderr':
+        s += (b.text || '') + '\u0001'
+        break
+    }
+  }
+  return s
+}
+
 function normalize (value) {
   if (!value) return null
   if (typeof value === 'string') return { text: value, placement: 'top', blocks: null, sig: value }
@@ -42,8 +96,7 @@ function normalize (value) {
     text: value.text || '',
     placement: value.placement || 'top',
     blocks: blocks,
-    // 富气泡的 blocks 每次渲染都是新对象，用内容序列化做稳定签名，避免误判「没变」或「一直变」
-    sig: blocks ? JSON.stringify(blocks) : (value.text || '')
+    sig: blocks ? blocksSig(blocks) : (value.text || '')
   }
 }
 
