@@ -309,8 +309,10 @@ async function main () {
   }
   const code = opt.mode === 'win' ? await buildWin(opt) : opt.mode === 'cep' ? await buildCep(opt) : await buildMacPkg(opt)
   // 完整入口结束后清理中间载荷；npm 子阶段只清缓存，避免删掉下一阶段输入。
+  // 环境必须走 buildEnv()：安全删除守卫的豁免就靠它注入，漏了会在 rmSync 处被
+  // 回收站中止（表现为「构建成功但收尾清理报错、60MiB 载荷留着」）。
   if (code === 0 && !opt.dry) {
-    const cleanup = await run(process.execPath, [path.join(__dirname, 'clean-build.js'), '--apply'], process.env)
+    const cleanup = await run(process.execPath, [path.join(__dirname, 'clean-build.js'), '--apply'], buildEnv())
     if (cleanup.code !== 0) { reportFail(cleanup); process.exit(cleanup.code) }
   }
   console.log('')
