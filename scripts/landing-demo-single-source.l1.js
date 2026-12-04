@@ -10,8 +10,9 @@
  * 覆盖：① 构建脚本同时产出两端；② CEP demo 走独立模板、不引 /lib 桥；
  *      ③ 首页 04 只留 iframe；④ 首页/样式/脚本里不再有手写复刻残留；
  *      ⑤ dev 弹窗不再硬编码 :8082；⑥ 应用侧补了 demo 就绪/外观同步。
- * 负向对照：把旧的手写标记、旧 dev 地址、旧样式块、旧 mock 门控喂进来，
- *          对应用例必须变红——否则守卫无效（防假通过）。
+ * 负向对照：在内存里把当前实现改回旧写法（手写标记 / 8082 地址 / .cep-* 样式 /
+ *          旧 mock 门控）喂给同一批判据，必须变红——否则守卫无效（防假通过）。
+ *          刻意不用 `git show HEAD:`：修复一入库 HEAD 就变了，对照会静默失效。
  */
 const fs = require('fs')
 const path = require('path')
@@ -109,33 +110,47 @@ ok('mockup 门控允许落地页 demo 构建（仍要求 ?mock=1）',
 ok('mockup 的控制台提示不污染生产 demo',
   /NODE_ENV === 'development'[\s\S]{0,120}console\.info/.test(mockup))
 
-/* ---------- 负向对照：拿 HEAD 里的旧实现喂同一批断言，必须判红 ---------- */
-function head (file) {
-  try {
-    return require('child_process')
-      .execSync('git show HEAD:' + file, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString()
-  } catch (e) {
-    return ''
-  }
+/* ---------- 负向对照：在内存里把当前实现改回旧写法，同一批判定必须判红 ----------
+   刻意不用 `git show HEAD:` 取旧实现：修复一入库，HEAD 就变成修复后代码，
+   对照会静默失效（本仓 4 支老守卫就是这么坏掉的，见 AGENTS §9）。 */
+const devHtml = read('landing/dev/index.html')
+
+// 判据与上面的正向断言共用，避免出现「断言通过了、对照却验的是别的东西」
+const hasManualPanel = (html) => {
+  const start = html.indexOf('04 · AFTER EFFECTS')
+  const end = html.indexOf('05 · WEB UI')
+  if (start < 0 || end <= start) { return false }
+  return /cep-item|cep-rail|cep-tree/.test(html.slice(start, end))
 }
+const hasHardcodedDev = (s) => /:8082/.test(s)
+const hasCepSelectors = (cssText) => /\.cep-/.test(stripComments(cssText))
+const mockGateAllowsDemo = (s) => /VUE_APP_LANDING_DEMO === '1'/.test(s) && /mock\|mockup\)=1/.test(s)
 
-const oldIndex = head('landing/index.html')
-const oldCss = head('landing/styles.css')
-const oldDevJs = head('landing/dev/dev.js')
-const oldMockup = head('src/cep/mockup.js')
-console.log('  · 负向对照基线: ' + JSON.stringify({
-  index: oldIndex.length, css: oldCss.length, devJs: oldDevJs.length, mockup: oldMockup.length
-}))
+// ① 旧 04 区块是手写面板结构：往当前 iframe 段里塞一段旧标记
+const aeIframeAt = index.indexOf('<iframe', index.indexOf('04 · AFTER EFFECTS'))
+const mutatedIndex = aeIframeAt > 0
+  ? index.slice(0, aeIframeAt) + '<div class="cep-item"></div>' + index.slice(aeIframeAt)
+  : index
+ok('负向对照①：塞回手写面板标记后无法通过「无复刻残留」断言',
+  !hasManualPanel(index) && hasManualPanel(mutatedIndex),
+  { 当前: hasManualPanel(index), 变异后: hasManualPanel(mutatedIndex) })
 
-ok('负向对照①：HEAD 的手写面板标记会被「无复刻残留」判红',
-  /cep-item/.test(oldIndex) && !/cep-item/.test(index))
-ok('负向对照②：HEAD 的 dev 硬编码 8082 会被「不依赖 dev server」判红',
-  /:8082/.test(oldDevJs) && !/:8082/.test(devJs))
-ok('负向对照③：HEAD 的 .cep-* 样式块会被「无复刻样式」判红',
-  /\.cep-/.test(oldCss) && !/\.cep-/.test(css))
-ok('负向对照④：HEAD 的 mock 门控会被「允许 demo 构建」判红',
-  /VUE_APP_LANDING_DEMO/.test(oldMockup) === false && /VUE_APP_LANDING_DEMO/.test(mockup))
+// ② 旧 dev 弹窗直连本地 8082 dev server
+const mutatedDevJs = devJs.replace('../demo-cep/index.html', 'http://127.0.0.1:8082/?mock=1')
+ok('负向对照②：dev 换回 8082 dev server 后无法通过「不依赖 dev server」断言',
+  !hasHardcodedDev(devJs) && !hasHardcodedDev(devHtml) && hasHardcodedDev(mutatedDevJs),
+  { 变异命中: mutatedDevJs !== devJs })
+
+// ③ 旧样式是整块 .cep-* 复刻
+const mutatedCss = css + '\n.cep-panel { color: red }'
+ok('负向对照③：追加 .cep-* 样式块后无法通过「无复刻样式」断言',
+  !hasCepSelectors(css) && hasCepSelectors(mutatedCss))
+
+// ④ 旧 mock 门控不认落地页 demo 构建标志
+const mutatedMockup = mockup.replace(/VUE_APP_LANDING_DEMO === '1'/g, 'false')
+ok('负向对照④：抹掉 demo 构建标志后无法通过「允许 demo 构建」断言',
+  mockGateAllowsDemo(mockup) && !mockGateAllowsDemo(mutatedMockup),
+  { 变异命中: mutatedMockup !== mockup })
 
 console.log('\n结果：' + passed + ' passed / ' + failed + ' failed')
 if (failed) process.exitCode = 1

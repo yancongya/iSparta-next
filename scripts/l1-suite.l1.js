@@ -91,5 +91,33 @@ ok('守卫命名统一 <域>-<点>.l1.js（允许历史 camelCase，禁空格/�
   assert.strictEqual(bad.length, 0, '命名不合规：' + bad.join(', '))
 })
 
+/* 负向对照必须用「内存变异」，不能拿 `git show HEAD:` 取旧实现：
+   修复一入库，HEAD 就是修复后代码，对照会静默失效（4 支老守卫即因此坏掉）。 */
+function usesHeadContrast (src) {
+  // 先剥注释：注释里写「以前用 git show HEAD」是允许的，不算违规
+  const code = src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1')
+  return /execSync\(\s*['"]git show/.test(code) ||
+    /execSync\(\s*['"]git['"]\s*,\s*\[\s*['"]show['"]/.test(code) ||
+    /['"]show HEAD:/.test(code)
+}
+function headContrastUsers (names) {
+  return names.filter((f) => usesHeadContrast(read('scripts/' + f)))
+}
+
+ok('守卫不再用 git show HEAD 取「修复前代码」（改用内存变异）', () => {
+  // 排除自身：本文件的正则里就带着 `show HEAD:` 字面量
+  const offenders = headContrastUsers(guards.filter((f) => f !== 'l1-suite.l1.js'))
+  assert.strictEqual(offenders.length, 0, '仍在用 HEAD 对照：' + offenders.join(', ') + '（改成内存里改回旧写法）')
+})
+
+ok('负向对照：注释里的 git show HEAD 不误判、真实调用能被挑出', () => {
+  const commented = '// 以前用 `git show HEAD:x` 取旧实现\n/* execSync("git", ["show", "HEAD:y"]) */\n'
+  assert.strictEqual(usesHeadContrast(commented), false, '注释被误判成违规')
+  const real = read('scripts/l1-suite.l1.js') + "\nconst s = execSync('git', ['show', 'HEAD:package.json'])\n"
+  assert.strictEqual(usesHeadContrast(real), true, '真实调用没被检出')
+})
+
 console.log('\nl1-suite L1: ' + passed + ' passed / ' + failures.length + ' failed')
 if (failures.length) { process.exitCode = 1 }
