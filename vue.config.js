@@ -1,3 +1,8 @@
+// 两个构建开关必须先读：它们决定输出目录、模板与 pages，
+// 并且在 chainWebpack 里也要用（public/ 复制忽略）。
+const isCepBuild = process.env.BUILD_TARGET === 'cep'
+const isLandingDemo = process.env.VUE_APP_LANDING_DEMO === '1'
+
 module.exports = {
   // 关掉生产 source map：默认 true 会把 .map 打进产物，
   // 等于把全部源码（含注释）随安装包发给每个用户，且体积翻倍
@@ -19,12 +24,12 @@ module.exports = {
     // （targets/cep/ui），导致 ui/install/ 污染包内容——安装辅助应只存在于
     // 包根 install/（由 prepare-cep-payload / pack-cep-zip / CI 播种）。
     // ignore glob 相对 from 目录（public/），故写 install 与 install/**
-    if (process.env.BUILD_TARGET === 'cep' || process.env.VUE_APP_LANDING_DEMO === '1') {
+    if (isCepBuild || isLandingDemo) {
       config.plugin('copy').tap((args) => {
         const patterns = args[0]
         for (const p of patterns) {
           p.ignore = [...(p.ignore || []), 'install', 'install/**']
-          if (process.env.VUE_APP_LANDING_DEMO === '1') {
+          if (isLandingDemo) {
             p.ignore.push('bin', 'bin/**', 'lib', 'lib/**')
           }
         }
@@ -47,28 +52,35 @@ module.exports = {
   }
 }
 
-if (process.env.VUE_APP_LANDING_DEMO === '1') {
-  module.exports.outputDir = 'landing/demo'
+// 落地页 demo：同一份 src 的生产构建，产物不入库（CI 部署前重建）。
+// 桌面端 → landing/demo；CEP 端（再叠加 BUILD_TARGET=cep）→ landing/demo-cep。
+// 两个目录都必须是相对 publicPath，否则 Pages 子路径下静态资源 404。
+if (isLandingDemo) {
+  module.exports.outputDir = isCepBuild ? 'landing/demo-cep' : 'landing/demo'
   module.exports.publicPath = './'
 }
 
 // CEP 面板（W2u）：独立 entry 输出到 targets/cep/ui，复用 src/ui-next + util/processor
 // 触发：BUILD_TARGET=cep（见 .env.cep 与 npm run build:cep / serve:cep）
-if (process.env.BUILD_TARGET === 'cep') {
+if (isCepBuild) {
   module.exports.pages = {
     index: {
       entry: 'src/cep/main.js',
-      template: 'src/cep/index.html',
+      // demo 模板去掉 /lib/ 桥外链：静态站没有 Node 桥，mock 由 mockup.js + mock-bridge 接管
+      template: isLandingDemo ? 'src/cep/index.demo.html' : 'src/cep/index.html',
       filename: 'index.html'
-    },
-    settings: {
+    }
+  }
+  if (!isLandingDemo) {
+    module.exports.pages.settings = {
       entry: 'src/cep/settings.js',
       template: 'src/cep/settings.html',
       filename: 'settings.html'
     }
+    // 生产 CEP 产物入库（targets/cep/ui），文件名必须稳定，CI 才能对比漂移
+    module.exports.outputDir = 'targets/cep/ui'
+    module.exports.filenameHashing = false
   }
-  module.exports.outputDir = 'targets/cep/ui'
   module.exports.publicPath = './'
-  module.exports.filenameHashing = false
   module.exports.lintOnSave = false
 }

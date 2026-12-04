@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>iSparta</title>
+</head>
+<body>
+  <!-- 落地页 demo 专用模板（VUE_APP_LANDING_DEMO=1 时启用）。
+       与 src/cep/index.html 的唯一区别：不引 /lib/cep-bridge.js 等 Node 桥外链。
+       静态站里没有 CEP 宿主，桥由 src/cep/mockup.js + src/util/mock-bridge.js 接管。 -->
+  <div id="app"></div>
+  <script>
+    window.__ispartaBootErr = ''
+    window.addEventListener('error', function (e) {
+      window.__ispartaBootErr = (e && e.message) || 'unknown error'
+    })
+    window.addEventListener('unhandledrejection', function (e) {
+      window.__ispartaBootErr = String((e && e.reason && (e.reason.message || e.reason)) || 'unhandledrejection')
+    })
+  </script>
+</body>
+</html>

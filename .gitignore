@@ -95,5 +95,6 @@ build.status
 # playwright-cli 的截图与快照落点（本地核验用，不入库）
 .playwright-cli/
 /landing/demo/
+/landing/demo-cep/
 # 落地页 /dev/ 统计由 scripts/generate-dev-stats.js 在 landing:serve 时生成；HTML 内有静态兜底，不入库
 /landing/dev/stats.json

@@ -11,8 +11,13 @@ if (!landingDemo && !['serve', 'lint'].includes(args._[0])) throw new Error('UI 
 if (landingDemo) {
   process.env.NODE_ENV = 'production'
   process.env.VUE_APP_LANDING_DEMO = '1'
+  // --cep：同一份源码走 CEP 入口，产物落 landing/demo-cep（见 vue.config.js）。
+  // vue-cli 不认识这个开关，解析前先摘掉，避免被当成未知选项。
+  if (args.cep) process.env.BUILD_TARGET = 'cep'
 }
-new Service(root, { pkg }).run(args._[0], args, raw).catch(error => {
+delete args.cep
+const rawArgs = raw.filter(a => a !== '--cep')
+new Service(root, { pkg }).run(args._[0], args, rawArgs).catch(error => {
   console.error(error)
   process.exitCode = 1
 })

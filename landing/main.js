@@ -1958,396 +1958,80 @@
   }
 
 
-  /* 本地用真正的 CEP Web mockup；公开页面保留同源截图兜底。 */
-  function setupAeStage() {
-    const stage = document.getElementById("ae-stage");
-    const panel = document.getElementById("ae-panel");
-    if (!stage || !panel) return;
+  /* 04 · AE 面板：iframe 懒加载 + 跟随落地页语言/主题。
+     面板内容来自 landing/demo-cep（与 AE 内真实面板同一份 Vue 应用），
+     这里只负责“什么时候装载”和“装载后怎么把语言/主题同步进去”。 */
+  function setupAePanelFrame() {
+    const frame = document.getElementById("ae-panel-view");
+    const box = document.getElementById("ae-panel-frame");
+    if (!frame || !box) return;
 
-    const note = document.getElementById("ae-note");
-    const list = document.getElementById("ae-items");
-    if (!list) return;
-    let items = Array.prototype.slice.call(list.querySelectorAll(".cep-item"));
-    const allBox = document.getElementById("ae-all");
-    const allBox2 = document.getElementById("ae-all2");
-    const search = document.getElementById("ae-search");
-    const chips = panel.querySelectorAll(".cep-chip");
-    const count = document.getElementById("ae-count");
-    const bar = document.getElementById("ae-bar");
-    const rowbar = document.getElementById("ae-rowbar");
-    const views = document.getElementById("ae-views");
-    const outBtn = document.getElementById("ae-out");
-    const overlay = document.getElementById("ae-overlay");
-    const overlayClose = document.getElementById("ae-overlay-close");
-    const goBtn = document.getElementById("ae-go");
-    const themeBtn = document.getElementById("ae-theme");
-    const logBtn = document.getElementById("ae-log");
-
-    let noteKey;
-    let noteValues;
-    function renderNote() {
-      if (!note || !noteKey) return;
-      note.textContent = tRel("ae.note." + noteKey).replace(/\{(\w+)\}/g, function (_, key) {
-        return typeof noteValues[key] === "function" ? noteValues[key]() : noteValues[key];
-      });
+    let ready = false;
+    function postAppearance() {
+      if (!ready || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({
+        type: "isparta-demo-appearance",
+        language: document.documentElement.lang,
+        theme: document.documentElement.dataset.theme
+      }, "*");
     }
-    function setNote(key, values = {}) {
-      noteKey = key;
-      noteValues = values;
-      renderNote();
-    }
-    document.addEventListener("is:lang-applied", renderNote);
-
-    /* ---- 选中态：勾选 ⇄ 条目高亮 ⇄ 计数 ⇄ 全选框三态 ---- */
-    function syncSelection() {
-      let sel = 0;
-      items.forEach(function (it) {
-        const cb = it.querySelector('.cep-cb > input');
-        const on = !!(cb && cb.checked);
-        it.classList.toggle("is-sel", on);
-        if (on) sel++;
-      });
-      const total = items.length;
-      if (count) count.textContent = sel + " / " + total;
-      [allBox, allBox2].forEach(function (b) {
-        if (!b) return;
-        b.checked = total > 0 && sel === total;
-        b.indeterminate = sel > 0 && sel < total;
-      });
-      return sel;
+    function mount() {
+      if (frame.getAttribute("src")) return;
+      const base = frame.getAttribute("data-src");
+      if (!base) return;
+      fit();
+      frame.setAttribute("src", base + "&lang=" + encodeURIComponent(document.documentElement.lang || "zh-CN"));
     }
 
-    /* ---- 总进度 = 已完成 + 进行中占比（虚拟）----
-       真实 bar-total__fill 有 is-shimmer 态：runningCount > 0 时走accent→hot 渐变 + 扫光 */
-    function syncProgress() {
-      let done = 0;
-      let run = 0;
-      items.forEach(function (it) {
-        const d = it.querySelector(".cep-dot.is-done");
-        const r = it.querySelector(".cep-dot.is-run");
-        if (d) done++;
-        if (r) run++;
-      });
-      const pct = Math.round(((done + run * 0.38) / items.length) * 100);
-      if (bar) {
-        bar.style.width = Math.min(100, pct) + "%";
-        bar.classList.toggle("is-run", run > 0);
-      }
-      return { done: done, run: run, pct: pct };
+    /* 把容器尺寸写成 px 给 iframe：Chromium 对自动尺寸的 iframe 有不重排的毛病，
+       元素缩小后内部文档仍按旧宽度排版，右侧内容被裁掉（04 区块在平板宽度实测到）。 */
+    function fit() {
+      const w = box.clientWidth;
+      const h = box.clientHeight;
+      if (!w || !h) return;
+      frame.style.width = w + "px";
+      frame.style.height = h + "px";
     }
 
-    items.forEach(function (it) {
-      const cb = it.querySelector('.cep-cb > input');
-      const name = it.dataset.name || "";
-      if (cb) {
-        cb.addEventListener("change", function () {
-          const sel = syncSelection();
-          setNote(cb.checked ? "selected" : "deselected", {
-            name, format: it.dataset.fmt || "APNG", path: it.dataset.path || "ae-comp", count: sel
-          });
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(fit).observe(box);
+    } else {
+      window.addEventListener("resize", fit);
+    }
+
+    /* 04 区块在首屏之下：进入视口前不装载，避免和 hero demo 抢带宽 */
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          mount();
+          io.disconnect();
         });
-      }
-      // 点行任意处切换勾选（真实面板是点行选中 + 点勾选框多选，这里合成一处）
-      it.addEventListener("click", function (e) {
-        if (e.target.closest(".cep-mini") || e.target.closest(".cep-cb")) return;
-        if (cb) {
-          cb.checked = !cb.checked;
-          cb.dispatchEvent(new Event("change"));
-        }
-      });
-      // 行内设置按钮 → 打开输出配置覆盖层
-      it.querySelectorAll(".cep-mini").forEach(function (b) {
-        b.addEventListener("click", function (e) {
-          e.stopPropagation();
-          openOverlay();
-          const cap = overlay && overlay.querySelector(".cep-input");
-          if (cap) cap.textContent = name;
-        });
-      });
+      }, { rootMargin: "600px 0px" });
+      io.observe(box);
+    } else {
+      mount();
+    }
+
+    window.addEventListener("message", function (event) {
+      if (event.source !== frame.contentWindow) return;
+      if (event.data !== "isparta-demo-cep-ready") return;
+      ready = true;
+      box.classList.add("is-ready");
+      postAppearance();
     });
-
-    /* ---- 全选（三态） ---- */
-    function toggleAll() {
-      const anyOff = items.some(function (it) {
-        const cb = it.querySelector('.cep-cb > input');
-        return cb && !cb.checked;
-      });
-      items.forEach(function (it) {
-        const cb = it.querySelector('.cep-cb > input');
-        if (cb) cb.checked = anyOff;
-      });
-      const sel = syncSelection();
-      // 取消全选不再提示（"已清空选择 · 当前 0 个合成" 这类文案无信息量）
-      if (anyOff) setNote("all", { count: sel });
-    }
-    if (allBox) allBox.addEventListener("change", toggleAll);
-    if (allBox2) allBox2.addEventListener("change", toggleAll);
-
-    /* ---- 搜索过滤（对齐 mod-list__filter 的 keyword） ---- */
-    if (search) {
-      search.addEventListener("input", function () {
-        const kw = search.value.trim().toLowerCase();
-        let shown = 0;
-        items.forEach(function (it) {
-          const hit = !kw || (it.dataset.name || "").toLowerCase().indexOf(kw) >= 0;
-          it.style.display = hit ? "" : "none";
-          if (hit) shown++;
-        });
-        setNote(kw ? "search" : "project", { query: search.value.trim(), count: kw ? shown : items.length });
-      });
-    }
-
-    /* ---- 排序 chips：fps / 帧数 ---- */
-    let sortKey = "fps";
-    let sortAsc = true;
-    function applySort() {
-      items.sort(function (a, b) {
-        const d = (Number(a.dataset[sortKey]) || 0) - (Number(b.dataset[sortKey]) || 0);
-        return sortAsc ? d : -d;
-      });
-      items.forEach(function (it) {
-        list.appendChild(it);
-      });
-      noteSort(sortKey, sortAsc);
-    }
-    function noteSort(key, ascending) {
-      setNote("sorted", {
-        column: () => tRel("ae.note." + key),
-        direction: () => tRel(ascending ? "ae.note.asc" : "ae.note.desc")
-      });
-    }
-    chips.forEach(function (chip) {
-      chip.addEventListener("click", function () {
-        const key = chip.dataset.sort || "fps";
-        if (key === sortKey) {
-          sortAsc = !sortAsc;
-        } else {
-          sortKey = key;
-          sortAsc = true;
-        }
-        chips.forEach(function (c) {
-          c.classList.toggle("is-on", c === chip);
-          const i = c.querySelector("i");
-          if (i) i.textContent = c === chip ? (sortAsc ? "↑" : "↓") : "";
-        });
-        applySort();
-      });
+    /* 兜底：就绪消息若在父级监听前发出（如 bfcache 恢复、iframe 被提前加载），
+       用 load 事件把骨架屏揭开，避免 04 区块永远停在骨架态。 */
+    frame.addEventListener("load", function () {
+      window.setTimeout(function () {
+        if (ready) return;
+        ready = true;
+        box.classList.add("is-ready");
+        postAppearance();
+      }, 1200);
     });
-
-    /* ---- 输出配置覆盖层（CEP 点顶栏最右按钮全屏铺开） ---- */
-    function openOverlay() {
-      if (!overlay) return;
-      overlay.hidden = false;
-      setNote("settings");
-    }
-    function closeOverlay() {
-      if (!overlay) return;
-      overlay.hidden = true;
-    }
-    if (outBtn) outBtn.addEventListener("click", openOverlay);
-    if (overlayClose) overlayClose.addEventListener("click", closeOverlay);
-
-    /* ---- 开始：跑一段进度动画，跑完标记完成 ---- */
-    function runConvert() {
-      const running = items.filter(function (it) {
-        return it.querySelector(".cep-dot.is-run");
-      });
-      if (!running.length) {
-        setNote("idle");
-        return;
-      }
-      const row = running[0];
-      // 真实是「轨道 .item-bar + 内填 .item-bar__fill」两层，宽度只作用在内填上
-      const rowTrack = row.querySelector(".cep-item__bar");
-      const rowFill = row.querySelector(".cep-item__fill");
-      let p = Number((rowFill && rowFill.style.width.replace("%", "")) || 0);
-      const dot = row.querySelector(".cep-dot");
-      const step = reduceMotion
-        ? function () {}
-        : function () {
-            p = Math.min(100, p + 8);
-            if (rowFill) rowFill.style.width = p + "%";
-            const total = Math.round(((pctBase() + p / 100) / items.length) * 100);
-            if (bar) {
-              bar.style.width = Math.min(100, total) + "%";
-              bar.classList.add("is-run");
-            }
-          };
-      function pctBase() {
-        let d = 0;
-        items.forEach(function (it) {
-          if (it !== row && it.querySelector(".cep-dot.is-done")) d++;
-        });
-        return d;
-      }
-      const timer = setInterval(function () {
-        step();
-        if (p >= 100) {
-          clearInterval(timer);
-          row.classList.remove("is-run");
-          if (rowTrack) {
-            rowTrack.classList.remove("is-run");
-            // 真实 .item-bar.is-done .item-bar__fill 用 width:100% !important
-            rowTrack.classList.add("is-done");
-          }
-          if (rowFill) rowFill.style.width = "100%";
-          if (dot) {
-            dot.className = "cep-dot is-done";
-            dot.innerHTML =
-              '<svg viewBox="0 0 24 24"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="m22 4-10 10-3-3"/></svg>';
-          }
-          syncProgress();
-          setNote("exported", { name: row.dataset.name || "", format: row.dataset.fmt || "APNG" });
-        }
-      }, 180);
-    }
-    const startBtn = document.getElementById("ae-start");
-    if (startBtn) startBtn.addEventListener("click", runConvert);
-    if (goBtn) {
-      goBtn.addEventListener("click", function () {
-        closeOverlay();
-        runConvert();
-      });
-    }
-
-    /* ---- 视图切换：任务列表⇄ 合成树 ----
-       真实是两个独立组件（projectList / compTree）整块替换，不是同一批 DOM 改样式；
-       这里用 .cep 的 is-tree class 切换显隐，两套 DOM 各自保留自己的交互。 */
-    let isTree = false;
-
-    /* 合成树：勾选 ⇄ 行高亮 ⇄ 全选三态 ⇄ 搜索过滤 ⇄ 列表头排序 */
-    const treeList = document.getElementById("ae-tree-list");
-    const treeSearch = document.getElementById("ae-tree-search");
-    const allBox3 = document.getElementById("ae-all3");
-    let treeRows = treeList
-      ? Array.prototype.slice.call(treeList.querySelectorAll(".cep-ct__row"))
-      : [];
-
-    function syncTree() {
-      let sel = 0;
-      let vis = 0;
-      treeRows.forEach(function (r) {
-        const cb = r.querySelector('.cep-cb > input');
-        const on = !!(cb && cb.checked);
-        r.classList.toggle("is-on", on);
-        r.setAttribute("aria-selected", on ? "true" : "false");
-        if (on) sel++;
-        if (r.style.display !== "none") vis++;
-      });
-      if (allBox3) {
-        allBox3.checked = vis > 0 && sel === vis;
-        allBox3.indeterminate = sel > 0 && sel < vis;
-      }
-      return sel;
-    }
-
-    if (treeList) {
-      treeRows.forEach(function (r) {
-        const cb = r.querySelector('.cep-cb > input');
-        const name = r.dataset.name || "";
-        if (cb) {
-          cb.addEventListener("change", function () {
-            const n = syncTree();
-            setNote(cb.checked ? "treeSelected" : "deselected", { name, count: n });
-          });
-        }
-        r.addEventListener("click", function () {
-          if (!cb) return;
-          cb.checked = !cb.checked;
-          syncTree();
-        });
-      });
-
-      if (allBox3) {
-        allBox3.addEventListener("change", function () {
-          treeRows.forEach(function (r) {
-            const cb = r.querySelector('.cep-cb > input');
-            if (cb && r.style.display !== "none") cb.checked = allBox3.checked;
-          });
-          const n = syncTree();
-          // 取消全选不提示（同上：无信息量）
-          if (allBox3.checked) setNote("all", { count: n });
-        });
-      }
-
-      if (treeSearch) {
-        treeSearch.addEventListener("input", function () {
-          const kw = treeSearch.value.trim().toLowerCase();
-          treeRows.forEach(function (r) {
-            const hit = !kw || (r.dataset.name || "").toLowerCase().indexOf(kw) >= 0;
-            r.style.display = hit ? "" : "none";
-          });
-          syncTree();
-        });
-      }
-
-      /* 列表头排序：尺寸 / 帧率 / 帧数（真实 compTree 的 sortBy + sortMark） */
-      panel &&
-        panel.querySelectorAll(".cep-ct__c--num[data-sort]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            const key = btn.dataset.sort;
-            const dir = btn.classList.contains("is-desc") ? -1 : 1;
-            panel
-              .querySelectorAll(".cep-ct__c--num[data-sort]")
-              .forEach(function (b) {
-                b.classList.remove("is-on", "is-desc");
-                const i = b.querySelector("i");
-                if (i) i.remove();
-              });
-            btn.classList.add("is-on");
-            btn.classList.toggle("is-desc", dir < 0);
-            const mark = document.createElement("i");
-            mark.textContent = dir > 0 ? " ↑" : " ↓";
-            btn.appendChild(mark);
-
-            const num = function (r) {
-              const v = r.dataset[key] || "";
-              return key === "size" ? parseFloat(v) || 0 : Number(v) || 0;
-            };
-            treeRows
-              .slice()
-              .sort(function (a, b) {
-                const x = num(a), y = num(b);
-                if (key === "size") return x * dir === y * dir ? 0 : (x < y ? -1 : 1) * dir;
-                return (x - y) * dir;
-              })
-              .forEach(function (r) {
-                treeList.appendChild(r);
-              });
-            noteSort(key, dir > 0);
-          });
-        });
-      syncTree();
-    }
-
-    if (views) {
-      views.addEventListener("click", function () {
-        isTree = !isTree;
-        views.classList.toggle("is-on", isTree);
-        if (panel) panel.classList.toggle("is-tree", isTree);
-        setNote(isTree ? "tree" : "list");
-      });
-    }
-
-    /* ---- 主题：面板主题键与真实一致，点一下切换整站明暗（便于对比两套 UI） ---- */
-    if (themeBtn) {
-      themeBtn.addEventListener("click", function () {
-        const mode = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-        window.LandingI18n.setTheme(mode);
-        setNote("theme", { mode: () => tRel("theme." + mode) });
-      });
-    }
-    if (logBtn) {
-      logBtn.addEventListener("click", function () {
-        logBtn.classList.remove("has-dot");
-        setNote("log");
-      });
-    }
-
-    /* ---- 初始态 ---- */
-    syncSelection();
-    const st = syncProgress();
-    setNote("summary", { count: items.length, done: st.done, running: st.run });
+    document.addEventListener("is:lang-applied", postAppearance);
+    document.addEventListener("is:theme-change", postAppearance);
   }
 
   resolveLatestDownloads();
@@ -2612,7 +2296,7 @@
 
   var heroDemo = setupHeroDemo();
   setupHeroPresentation(heroDemo.sendProgress);
-  setupAeStage();
+  setupAePanelFrame();
   setupScroll();
   setupCurrentDevice();
   setupSplash(heroDemo.whenReady, function () {

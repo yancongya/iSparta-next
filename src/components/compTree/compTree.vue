@@ -313,6 +313,12 @@ export default {
   data () {
     const http = typeof location !== 'undefined' &&
       (location.protocol === 'http:' || location.protocol === 'https:')
+    /* 落地页 demo 部署在 /demo/、/demo-cep/ 子目录下，绝对路径 /icons/ 会解析到站点根
+       （合成树图标 404、显示空白）。demo 构建统一走相对路径；真实 CEP 面板（file:）与
+       桌面端仍按原判据，行为不变。 */
+    const demoBuild = typeof process !== 'undefined' && process.env &&
+      process.env.VUE_APP_LANDING_DEMO === '1'
+    const useAbsoluteIcon = http && !demoBuild
     const layout = loadColumnLayout()
     return {
       busy: false,
@@ -337,7 +343,7 @@ export default {
       formats: FORMATS,
       /** 未加入任务（或用户刚切换）的格式状态，键为 node.id */
       formatMap: {},
-      compIcon: (http ? '/icons/' : './icons/') + 'pag-comp.png',
+      compIcon: (useAbsoluteIcon ? '/icons/' : './icons/') + 'pag-comp.png',
       // 预估角标：异步算完后自增，触发模板重渲染读缓存
       estimateTick: 0,
       // 预估角标点击轮换：记录每个节点的当前显示格式下标（键为 node.id，

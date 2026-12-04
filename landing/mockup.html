@@ -61,7 +61,7 @@
     }
     const preview = document.getElementById('preview');
     function previewUrl(version) {
-      const url = 'http://' + location.hostname + (target === 'cep' ? ':8082/?mock=1&embed=landing' : ':8081/');
+      const url = 'http://' + location.hostname + (target === 'cep' ? ':8082/?mock=1&embed=landing' : ':8081/?mock=1&embed=landing');
       return url + (url.includes('?') ? '&' : '?') + 'mockVersion=' + encodeURIComponent(version);
     }
     versionInput.addEventListener('input', () => {

@@ -90,6 +90,26 @@ new Vue({
   }
 }).$mount('#app')
 
+// 落地页 demo（landing/demo-cep）：与桌面 demo 同一套消息协议——
+// 跟随父页面的语言 / 主题，挂载后通知父级取消骨架屏。生产 CEP 面板不走这里。
+if (process.env.VUE_APP_LANDING_DEMO === '1') {
+  const applyDemoLanguage = (language) => {
+    if (language === 'en-US' || language === 'zh-CN') {
+      i18n.locale = language === 'en-US' ? 'en-us' : 'zh-cn'
+    }
+  }
+  applyDemoLanguage(new URLSearchParams(window.location.search).get('lang'))
+  window.addEventListener('message', (event) => {
+    const data = event.data
+    if (event.source !== window.parent || !data || data.type !== 'isparta-demo-appearance') return
+    applyDemoLanguage(data.language)
+    ThemeManager.set(data.theme)
+  })
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    window.parent.postMessage('isparta-demo-cep-ready', '*')
+  }))
+}
+
 // CEP + webpack HMR：仅在「发生更新并被 accept」后整页刷新一次。
 // 禁止用 status==='ready' 触发 reload——那会在每次进页时循环刷新。
 if (module.hot) {

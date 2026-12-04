@@ -163,7 +163,9 @@ async function runCaptureWorker () {
       const win = new BrowserWindow({ width, height, show: true, resizable: false, useContentSize: true,
         webPreferences: { backgroundThrottling: false, nodeIntegration: false, contextIsolation: true } })
       const version = require('../package.json').version
-      const query = target === 'cep' ? '?mock=1&embed=landing&' : '?'
+      // 两端都要带 embed=landing：桌面 mock 现在会被正确识别为浏览器，首启引导会
+      // 真的浮出来；该参数让 RootGate 跳过自动引导，截图仍是工作台本身。
+      const query = '?mock=1&embed=landing&'
       await win.loadURL('http://127.0.0.1:' + (target === 'cep' ? 8082 : 8081) + '/' + query +
         'mockVersion=' + encodeURIComponent(version))
       const frame = await frameReady(win, target === 'cep' ? 8082 : 8081)

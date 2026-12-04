@@ -7,7 +7,8 @@
  *       只开浏览器就能调 CEP 的 UI 交互，不必开 AE 面板。
  *
  * 边界（对应 AGENTS.md「CEP 铁律：禁 mock」）：
- * - 仅 NODE_ENV=development 生效；生产构建时 installMockup 的判断被 DefinePlugin 折叠
+ * - 仅 NODE_ENV=development（serve:cep 浏览器预览）或 VUE_APP_LANDING_DEMO=1
+ *   （落地页静态 demo 构建）生效；真实生产 CEP 构建里该判断被 DefinePlugin 折叠
  * - 必须显式带 URL 参数；真实 CEP 面板、不带参数的浏览器预览完全不受影响
  * - 本模块只提供 AE 侧假应答，ispartaAPI 仍由 src/util/mock-bridge.js 安装
  * - 必须是 src/cep/main.js 的第一个 import：ensure-bridge / store 都在模块顶层求值
@@ -63,7 +64,9 @@ function evalJson (script) {
 }
 
 export function installMockup () {
-  if (process.env.NODE_ENV !== 'development' || typeof window === 'undefined') return false
+  // 落地页 demo 是生产构建，但同样需要示例合成；仍要求显式 ?mock=1，生产 CEP 包不满足任一条件
+  const devLike = process.env.NODE_ENV === 'development' || process.env.VUE_APP_LANDING_DEMO === '1'
+  if (!devLike || typeof window === 'undefined') return false
   const search = (window.location && window.location.search) || ''
   if (!/[?&](?:mock|mockup)=1(?:&|$)/.test(search)) return false
 
@@ -75,10 +78,13 @@ export function installMockup () {
     evalScript: function () { return Promise.resolve('true') },
     openURLInDefaultBrowser: function () { return true }
   }
-  try {
-    // eslint-disable-next-line no-console
-    console.info('[mockup] CEP 假数据模式已启用：示例合成树（仅开发预览）')
-  } catch (e) { /* ignore */ }
+  // 落地页 demo 是生产构建：控制台保持干净，示例数据的提示只在开发预览里打
+  if (process.env.NODE_ENV === 'development') {
+    try {
+      // eslint-disable-next-line no-console
+      console.info('[mockup] CEP 假数据模式已启用：示例合成树（仅开发预览）')
+    } catch (e) { /* ignore */ }
+  }
   return true
 }
 

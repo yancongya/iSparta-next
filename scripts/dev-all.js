@@ -56,7 +56,11 @@ function shutdown () {
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
 
-run('landing', process.execPath, [path.join(ROOT, 'scripts', 'serve-landing.js')])
+// 落地页走 `npm run landing:serve` 而不是直接起 serve-landing.js：
+// 前者还会刷新开发统计（generate-dev-stats）并把 docs/screenshots 同步到
+// landing/assets/shots（sync-screenshots）。绕过它时，页面上看到的是旧图/旧统计，
+// 而截图脚本又以这两个产物为准 —— 两边不一致会让人怀疑「改了没生效」。
+run('landing', npmCmd, ['run', 'landing:serve'])
 run('web', npmCmd, ['run', 'serve'])
 run('cep', npmCmd, ['run', 'dev:cep'])
 if (wantElectron) {
