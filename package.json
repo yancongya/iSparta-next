@@ -34,6 +34,7 @@
     "dev:cep": "node scripts/dev/cep-mode.js dev",
     "dev:cep:off": "node scripts/dev/cep-mode.js restore",
     "lint": "node scripts/dev/ui-service.js lint",
+    "test": "node scripts/dev/test.js",
     "doctor:pack": "node scripts/doctor-packaging.js",
     "doctor:version": "node scripts/check-version-consistency.js",
     "prepare:cep": "node scripts/prepare-cep-payload.js",

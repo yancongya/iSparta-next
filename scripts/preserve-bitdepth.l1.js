@@ -203,10 +203,13 @@ async function run () {
   console.log('ok - readPngBitDepth 两路失败安全返回 null')
 
   // 反向守卫：抹掉第二层 try 还原旧「共用 try」写法，确认真机场景必返回 null（证明测试有效）
-  const oldBitDepthSrc = bitDepthSrc.replace(
-    '  } catch (e) {\n    // 真机无虚拟键，忽略，继续走真实文件读取\n  }\n  try {\n    const data',
-    '    const data'
-  )
+  // 反向守卫：把「mock 探测 / 真实读取」合回旧版共用一个 try
+  // （删掉 mock 那层的 catch 收尾和真实读取那层的 try 开头，让最终 catch 兜住两者）。
+  // 按结构定位而非按注释文本整串替换：实现里补注释、换读取策略（readHeadSync）都不该让对照失效。
+  const mockCatchAt = bitDepthSrc.lastIndexOf('  } catch (e) {', bitDepthSrc.indexOf('// 真机无虚拟键'))
+  const realTryAt = bitDepthSrc.indexOf('  try {', mockCatchAt)
+  assert(mockCatchAt > 0 && realTryAt > mockCatchAt, '反向守卫：找不到 mock / 真实读取的分界')
+  const oldBitDepthSrc = bitDepthSrc.slice(0, mockCatchAt) + '\n' + bitDepthSrc.slice(realTryAt + '  try {'.length)
   assert.notStrictEqual(oldBitDepthSrc, bitDepthSrc, '反向守卫替换必须命中')
   const ctxOld = {
     fs: { readFileSync: (p) => {

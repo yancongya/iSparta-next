@@ -213,12 +213,14 @@ for (const [platform, paths, projectPath] of [
   })
 }
 
-check('store preflight action uses confirm + warning', () => {
+check('store preflight action uses confirm (not a toast hint)', () => {
   const store = read('src/store/index.js')
   const start = store.indexOf('  async preflightOutputs (context, items) {')
   assert(start >= 0)
   const body = store.slice(start, store.indexOf('\n  },', start))
-  assert(/notice\.confirm/.test(body) && /notice\.warning/.test(body))
+  // 预检是「询问」不是「提示」：必须走统一询问弹窗；用 toast 承载会让用户无从选择。
+  assert(/notice\.confirm/.test(body), '预检必须走统一询问弹窗')
+  assert(!/notice\.(info|success|warning)\s*\(/.test(body), '预检不得用提示类通知代替询问')
   assert(/classifyOutputConflicts/.test(body))
 })
 // ---- 覆盖源文件必须是三选（覆盖 / 另存 / 取消），不能是「仍要覆盖」一条路 ----
@@ -417,8 +419,12 @@ check('all output paths resolve names through outputNameFor', () => {
 check('compare dialog resolves real output files, not output dir', () => {
   const cmp = read('src/components/compareDialog/index.vue')
   // 必须走统一产物口径，不能直读 basic.outputPath（目录）去 readDataUrl
-  assert(/import \{ outputFilesOf \} from '..\/..\/util\/task-output'/.test(cmp))
-  assert(/outFile \(\)[\s\S]{0,200}outputFilesOf\(this\.project\)/.test(cmp))
+  assert(/import \{[^}]*outputFilesOf[^}]*\} from '..\/..\/util\/task-output'/.test(cmp),
+    '输出侧必须从 task-output 引入 outputFilesOf')
+  assert(/existingFiles \(\)[\s\S]{0,200}outputFilesOf\(this\.project\)/.test(cmp),
+    'existingFiles 必须按统一产物口径枚举真实文件')
+  assert(/outFile \(\)[\s\S]{0,200}existingFiles\[/.test(cmp),
+    'outFile 必须取自 existingFiles（存在性过滤后的真实产物）')
   assert(/this\.afterSrc = this\.readUrl\(this\.outFile\)/.test(cmp))
   assert(!/readUrl\(this\.outPath\)/.test(cmp))
 })
@@ -583,7 +589,7 @@ check('dialog body blocks scroll chaining to background list', () => {
 })
 if (failures.length) {
   console.error(failures.join('\n'))
-  process.exitCode = 1
-} else {
-  console.log('comp output name L1 OK (' + count + ' checks)')
 }
+// 统一汇总行：聚合入口（scripts/dev/test.js）按它读条数，别删。
+console.log('comp-output-name L1: ' + count + ' passed / ' + failures.length + ' failed')
+if (failures.length) { process.exitCode = 1 }

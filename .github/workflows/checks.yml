@@ -1,0 +1,40 @@
+name: Checks
+
+# 代码质量门禁：lint + 全量 L1 守卫 + CEP 兼容静态守卫。
+# 为什么单独一个 workflow：build.yml 在每次 push 都要跑三平台打包（十几分钟），
+# 不适合当 PR 的快速反馈；这里只跑纯 Node 的静态校验，几十秒出结论。
+# 打包能不能过仍看 build.yml / release.yml，但两者的 cep-payload 作业也会先跑 npm test。
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    name: Lint + L1 guards
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: L1 guards
+        run: npm test
+      - name: CEP compatibility guard
+        run: node scripts/dev/check.js cep

@@ -3,11 +3,12 @@
  *
  * 用法：
  *   node scripts/dev/check.js lint         # npm run lint（与 pre-commit 同一套）
+ *   node scripts/dev/check.js test         # npm test（全量 L1 守卫，43 支）
  *   node scripts/dev/check.js pack         # npm run doctor:pack（出包前自检）
  *   node scripts/dev/check.js version      # npm run doctor:version（版本一致性守卫）
  *   node scripts/dev/check.js ports        # 8080–8099 监听占用 + 归属识别
  *   node scripts/dev/check.js cep          # CEP 兼容静态守卫（改桌面 UI/交互后必跑，见 AGENTS.md §8.6）
- *   node scripts/dev/check.js all          # lint + pack + version + cep + ports
+ *   node scripts/dev/check.js all          # lint + test + pack + version + cep + ports
  *
  * cep 为什么值得做：桌面与 CEP 共用大量源文件（component / tip / locales），桌面一处改动
  * 经常悄悄改变 CEP 行为。这里静态守住"共享源未分叉 + 宿主门控在 + 三语齐 + tip 归属域完整"，
@@ -44,14 +45,15 @@ function usage () {
   console.log('')
   console.log('  iSparta-next · 体检入口')
   console.log('')
-  console.log('  用法：node scripts/dev/check.js <lint|pack|version|ports|cep|all>')
+  console.log('  用法：node scripts/dev/check.js <lint|test|pack|version|ports|cep|all>')
   console.log('')
   console.log('    lint     vue-cli 全仓 lint（pre-commit 也跑这个）')
+  console.log('    test     全量 L1 守卫（npm test；纯 Node，不启浏览器）')
   console.log('    pack     出包前自检：图标 / 向导图 / 编码器目录 / CEP payload / NSIS 钩子')
   console.log('    version  版本一致性：package.json / lock / release notes / CEP payload / mac 清单')
   console.log('    ports    ' + PORT_FROM + '–' + PORT_TO + ' 监听占用、所属进程与归属识别')
   console.log('    cep      CEP 兼容静态守卫：共享源 / 宿主门控 / 三语 / tip 归属域（改桌面 UI 后必跑）')
-  console.log('    all      上面五项依次跑')
+  console.log('    all      上面六项依次跑')
   console.log('')
 }
 
@@ -273,7 +275,7 @@ function checkCep () {
 
 async function main () {
   const opt = parseArgv(process.argv.slice(2))
-  const known = ['lint', 'pack', 'version', 'ports', 'cep', 'all']
+  const known = ['lint', 'test', 'pack', 'version', 'ports', 'cep', 'all']
   if (opt.help || !opt.cmd) {
     usage()
     process.exit(opt.help ? 0 : 1)
@@ -320,6 +322,18 @@ async function main () {
       res.tail.forEach(function (l) { console.log('  | ' + l) })
     }
     results.push({ name: 'doctor:version', code: res.code })
+  }
+
+  if (opt.cmd === 'test' || opt.cmd === 'all') {
+    hr('L1 守卫 npm test')
+    const res = await run(npmCmd, ['test'])
+    console.log('')
+    console.log('  npm test ' + (res.code === 0 ? '通过' : '失败（退出码 ' + res.code + '）'))
+    if (res.code !== 0) {
+      hr('失败的守卫（汇总见上方）')
+      res.tail.forEach(function (l) { console.log('  | ' + l) })
+    }
+    results.push({ name: 'test', code: res.code })
   }
 
   if (opt.cmd === 'ports' || opt.cmd === 'all') {

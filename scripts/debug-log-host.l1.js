@@ -50,7 +50,9 @@ function run () {
   ok('通用设置有 debugLogEnabled 计算属性', /debugLogEnabled/.test(setting))
   ok('通用设置写 setting.options.debugLog', /o\.debugLog/.test(setting))
   ok('通用设置即时同步 controller', /syncDebugLogController/.test(setting) && /c\.enable\(\)/.test(setting))
-  ok('旧配置 debugLog 兜底', /typeof setting\.options\.debugLog\.enabled/.test(setting))
+  // 旧配置（无 debugLog 对象）兜底：getter 读不到对象时视为关闭，setter 补建对象。
+  ok('旧配置 debugLog 兜底', /o && o\.debugLog && o\.debugLog\.enabled/.test(setting) &&
+    /if \(!o\.debugLog\) \{ this\.\$set\(o, 'debugLog'/.test(setting))
   ok('store 默认也有 debugLog 兜底', /'debugLog'/.test(store) && /enabled: false/.test(store))
 
   // ---- 自动开启：从持久位读取 ----

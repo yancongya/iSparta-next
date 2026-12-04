@@ -85,4 +85,12 @@ function run () {
   if (failed) process.exitCode = 1
 }
 
+// 本守卫锁定的是 Windows 分支（navigator Win32 + win64 二进制），
+// 在 macOS / Linux 上跑必然假红 —— 显式跳过并说明，别伪装成通过。
+if (process.platform !== 'win32') {
+  console.log('[toolchain-integrity] SKIP：该守卫只校验 Windows 分支（win64 二进制 / navigator Win32），当前平台 ' + process.platform)
+  console.log('[toolchain-integrity] 0 passed, 0 failed（skipped）')
+  process.exit(0)
+}
+
 try { run() } catch (e) { console.error(e); process.exitCode = 1 }
