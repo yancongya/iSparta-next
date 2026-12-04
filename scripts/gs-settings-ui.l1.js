@@ -88,6 +88,16 @@ function run () {
   const rootSel = (gsc.match(/^\.globalsetting[^\n]*\{/m) || [''])[0]
   ok('样式根不是裸 .globalsetting 单选择器', !/^\.globalsetting\s*\{/m.test(gsc), rootSel)
 
+  // ---- F) 工具栏按钮点击不留焦点环 ----
+  // 点击后按钮保持 :focus，旧规则把 outline 换成 box-shadow(--is-focus)，
+  // 视觉上就是一圈残留轮廓。状态表达交给 hover / is-off / 拖拽 is-over，不再画焦点环。
+  const toolbarBtnBlock = (gsc.match(/\.gs-toolbar__btn\s*\{[\s\S]*?\n  \}/) || [''])[0]
+  const focusRule = (toolbarBtnBlock.match(/&:focus(?:-visible)?[^{}]*\{[^}]*\}/g) || []).join(' ')
+  const hasFocusRing = (rule) => /box-shadow\s*:/.test(rule) && !/box-shadow\s*:\s*none/.test(rule)
+  ok('工具栏按钮 focus 不画焦点环', /outline:\s*none/.test(focusRule) && !hasFocusRing(focusRule), focusRule)
+  const oldFocusRule = '&:focus, &:focus-visible { outline: none; box-shadow: var(--is-focus); }'
+  ok('负向对照：旧 focus box-shadow 写法无法通过「无焦点环」断言', hasFocusRing(oldFocusRule), oldFocusRule)
+
   console.log('\n[gs-settings-ui] ' + passed + ' passed, ' + failed + ' failed')
   if (failed) process.exitCode = 1
 }

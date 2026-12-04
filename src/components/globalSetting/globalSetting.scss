@@ -187,7 +187,7 @@
       opacity var(--is-dur-fast) var(--is-ease-std);
 
     &:focus,
-    &:focus-visible { outline: none; box-shadow: var(--is-focus); }
+    &:focus-visible { outline: none; }
 
     // 已隐藏：无论本来什么色，一律褪成灰 + 半透明，表示「不在顶栏」
     &.is-off {
