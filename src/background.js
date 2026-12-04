@@ -10,6 +10,7 @@ import { registerAutoUpdateIpc } from './util/autoUpdate'
 import { ensureCepExtension } from './util/cepSync'
 import { ensurePlayerDebugMode } from './util/cepDebugMode'
 import { markOnboardingDone } from './util/onboarding-replay'
+import { buildClipboardCommand } from './util/clipboardScript'
 import { createDebugLogServer, DEFAULT_HOST } from './util/debugLogCore'
 const isDevelopment = process.env.NODE_ENV !== 'production'
 const path = require("path");
@@ -473,10 +474,6 @@ ipcMain.handle('shell:openPath', async (event, fullPath) => {
   return shell.openPath(fullPath)
 })
 
-function appleScriptLiteral (value) {
-  return '"' + String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n') + '"'
-}
-
 ipcMain.handle('clipboard:copyFiles', async (event, inputPaths) => {
   const files = Array.from(new Set(Array.isArray(inputPaths) ? inputPaths : []))
     .filter((value) => typeof value === 'string' && path.isAbsolute(value))
@@ -489,24 +486,14 @@ ipcMain.handle('clipboard:copyFiles', async (event, inputPaths) => {
     return { ok: false, error: String((e && e.message) || e) }
   }
 
-  let command
-  let args
-  if (process.platform === 'win32') {
-    const json = Buffer.from(JSON.stringify(files), 'utf8').toString('base64')
-    const script = 'Add-Type -AssemblyName System.Windows.Forms; $paths = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("' + json + '")) | ConvertFrom-Json; $list = New-Object System.Collections.Specialized.StringCollection; foreach ($p in @($paths)) { [void]$list.Add([string]$p) }; [Windows.Forms.Clipboard]::SetFileDropList($list)'
-    command = 'powershell.exe'
-    args = ['-NoProfile', '-STA', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]
-  } else if (process.platform === 'darwin') {
-    command = '/usr/bin/osascript'
-    args = ['-e', 'set the clipboard to {' + files.map(function (file) {
-      return '(POSIX file ' + appleScriptLiteral(file) + ' as alias)'
-    }).join(', ') + '}']
-  } else {
+  // 命令构造走单一源 clipboardScript（与 CEP 的 host-env.js 同一份脚本，防手抄漂移）
+  const built = buildClipboardCommand(files, process.platform)
+  if (!built) {
     return { ok: false, error: '当前系统暂不支持复制文件到剪贴板' }
   }
 
   return new Promise((resolve) => {
-    childProcess.execFile(command, args, { timeout: 15000, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
+    childProcess.execFile(built.command, built.args, { timeout: 15000, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
       if (error) {
         resolve({ ok: false, error: String(stderr || error.message || error) })
       } else {

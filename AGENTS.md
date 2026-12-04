@@ -23,6 +23,7 @@
 | 全局设置迁移守卫 | `node scripts\global-frame-rate.l1.js`；验证帧率 / 输出后缀 / 输出路径模板三组启动迁移都只跑一次，用户显式填写的旧默认值不再被覆盖（issue #3 后续评论） |
 | 全局设置写入守卫 | `node scripts\global-settings-write.l1.js`；验证设置面板保存的叶子级 diff-merge 不回滚期间其他入口的写入、debugLog 归一保留 port、基线必须取归一前原始值 |
 | bridge path 面守卫 | `node scripts\bridge-path-surface.l1.js`；**renderer 侧 path 只有 join/dirname/basename/sep**（bridge 契约，见 `docs/BRIDGE.md` §2.3）。新增代码误用 `path.extname` 等面外方法 → 桌面真机抛 `path.xxx is not a function`，且浏览器 mock 因 `isMockEnv()` 短路预检碰不到、L1 沙箱注入真 node path 又会掩盖成绿灯。守卫会精确报出文件+行号；需「去扩展名文件名」用 `src\util\pathUtil.js` 的 `basenameNoExt()` |
+| 剪贴板复制测试 | `node scripts\clipboard-copy-script.l1.js`；验证「复制输出文件到剪贴板」命令构造单一源 `src\util\clipboardScript.js`（PowerShell `@($paths)` 展开陷阱：`@()` 绝不能包住 `ConvertFrom-Json` 管道，否则多文件复制必失败）与桌面 / CEP 两个调用点不再手抄脚本，含内存变异负向对照 |
 | CEP 兼容守卫 | `node scripts\dev\check.js cep`；静态检查桌面/CEP 共享源未分叉、关键宿主门控存在、三语 key 齐。**改任何桌面 UI / 交互逻辑后必须跑**（见 §8.6） |
 | 图标再生 | 见 `scripts\build-app-icons.js`、`scripts\make-icons-from-png.py`、`scripts\make-installer-images.py`（勿手改位图当源） |
 
@@ -127,7 +128,7 @@ node scripts\dev\check.js all                # lint + test + pack + version + ce
 | 提示 / 交互（4） | `detail-tip-blocks` · `estimate-tip-blocks` · `notice` · `ime-input` |
 | 设置 / 界面（7） | `gs-settings-ui` · `global-frame-rate` · `global-settings-write` · `preview-dev-panel` · `preview-glow-all` · `projectList-menu` · `whatsnew-layout` |
 | 引导（3） | `onboarding-alpha-welcome` · `onboarding-cep-fit` · `onboarding-host-gate` |
-| 宿主 / 桥 / 调试 / 工具链（7） | `bridge-path-surface` · `cep-bridge-sync`（两份桥源逐字节一致，防手抄漂移） · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `toolchain-integrity` |
+| 宿主 / 桥 / 调试 / 工具链（8） | `bridge-path-surface` · `cep-bridge-sync`（两份桥源逐字节一致，防手抄漂移） · `clipboard-copy-script`（剪贴板复制脚本单一源，防桌面 / CEP 手抄漂移） · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `toolchain-integrity` |
 | 落地页（2） | `landing-demo-single-source` · `landing-hero` |
 | 发版 / 更新（6） | `release-bilingual` · `release-notes` · `release-notes-scope` · `updateCheck` · `update-cache-doc`（文档路径与实现一致，issue #5） · `update-receipt-cleanup`（安装器回执清理位置 + version.json 必须是合法 JSON） |
 | 测试基建（1） | `l1-suite`（入口 / CI / 文档覆盖 / 命名自检） |

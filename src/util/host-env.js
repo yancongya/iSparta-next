@@ -2,6 +2,7 @@
 // W6-shell 可继续扩展 openPath/pickFolder 细节；此处先冻结接口名与 supportsCompImport。
 /* global window */
 import { getChildProcess, getProcessBridge, isMockEnv } from './node-env'
+import { buildClipboardCommand } from './clipboardScript'
 
 function detectKind () {
   if (typeof window === 'undefined') { return 'browser-mock' }
@@ -51,43 +52,18 @@ function evalCepScript (script) {
   return Promise.resolve(false)
 }
 
-function appleScriptLiteral (value) {
-  return '"' + String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n') + '"'
-}
-
-function base64Utf8 (value) {
-  return window.btoa(unescape(encodeURIComponent(String(value))))
-}
-
-function base64Utf16 (value) {
-  const text = String(value)
-  let binary = ''
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i)
-    binary += String.fromCharCode(code & 0xff, code >> 8)
-  }
-  return window.btoa(binary)
-}
-
+/**
+ * CEP 端复制文件到剪贴板：命令构造走单一源 clipboardScript（与桌面 background.js
+ * 同一份 PowerShell / osascript 脚本，杜绝手抄漂移）；这里只负责执行。
+ */
 function copyFilesFromCep (files) {
   let platform = ''
   try { platform = getProcessBridge().platform || '' } catch (e) { /* no CEP Node bridge */ }
-  let command
-  let args
-  if (platform === 'win32') {
-    const json = base64Utf8(JSON.stringify(files))
-    const script = 'Add-Type -AssemblyName System.Windows.Forms; $paths = @([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("' + json + '") ) | ConvertFrom-Json); $list = New-Object System.Collections.Specialized.StringCollection; foreach ($p in $paths) { [void]$list.Add([string]$p) }; [Windows.Forms.Clipboard]::SetFileDropList($list)'
-    command = 'powershell.exe'
-    args = ['-NoProfile', '-STA', '-EncodedCommand', base64Utf16(script)]
-  } else if (platform === 'darwin') {
-    command = '/usr/bin/osascript'
-    args = ['-e', 'set the clipboard to {' + files.map(function (file) {
-      return '(POSIX file ' + appleScriptLiteral(file) + ' as alias)'
-    }).join(', ') + '}']
-  } else {
+  const built = buildClipboardCommand(files, platform)
+  if (!built) {
     return Promise.reject(new Error('当前系统暂不支持复制文件到剪贴板'))
   }
-  return getChildProcess().execFile(command, args, { timeout: 15000, maxBuffer: 1024 * 1024 }).then(function (result) {
+  return getChildProcess().execFile(built.command, built.args, { timeout: 15000, maxBuffer: 1024 * 1024 }).then(function (result) {
     if (!result || !result.ok) {
       throw new Error((result && (result.stderr || result.error)) || '系统剪贴板操作失败')
     }
@@ -131,11 +107,16 @@ export const hostAdapter = {
         return false
       }).catch(() => false) : Promise.resolve(false)
     }
-    // copyFilesFromCep 取宿主桥时可能同步抛错；折成 false 让调用方照常出 toast
+    // copyFilesFromCep 取宿主桥时可能同步抛错；折成 false 让调用方照常出 toast。
+    // 错误原因必须 console.warn 留痕：整条链路吞异常时（如 PowerShell 报错）只剩
+    // 一条无详情的 toast，2026-12-04 的「CEP 多文件复制失败」就是这么难查的。
     if (isCep) {
       return Promise.resolve()
         .then(function () { return copyFilesFromCep(paths) })
-        .catch(() => false)
+        .catch(function (e) {
+          try { console.warn('[copyFilesFromCep] failed:', (e && e.message) || e, paths) } catch (e2) { /* ignore */ }
+          return false
+        })
     }
     return Promise.resolve(false)
   },
