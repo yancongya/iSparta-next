@@ -5,11 +5,11 @@
  * 而文档没跟上，用户按文档去清缓存就会找不到目录——正是 issue #5 要避免的。
  *
  * 检查：
- *  1) 文档存在，且四类关键结论都在（updater 缓存目录、pending、tmpdir 落点、CEP 会累积）；
+ *  1) 文档存在，且四类关键结论都在（updater 缓存目录、pending、tmpdir 落点、CEP 稳定别名不累积 + 残片清扫）；
  *  2) 目录名与 package.json.name 推导值一致（electron-builder 默认 <name>-updater）；
- *  3) 各通道的落盘代码仍符合文档描述（cepUpdater / macPkgUpdate / cep-bridge）；
+ *  3) 各通道的落盘代码仍符合文档描述（cepUpdater / macPkgUpdate / cep-bridge / installer.nsh）；
  *  4) README 中英都登记了该文档与导航行；
- *  5) 负向对照：把文档里的目录名改掉 / 删掉链接，同一批判据必须变红。
+ *  5) 负向对照：把文档里的目录名改掉 / 删掉链接 / 改掉 CEP 结论，同一批判据必须变红。
  */
 const fs = require('fs')
 const path = require('path')
@@ -51,8 +51,10 @@ ok('写明 tmp 落点（桌面 pkg 与 CEP 安装包）', () => {
   assert(/%TEMP%/.test(doc) && /\$TMPDIR/.test(doc), '缺 %TEMP% / $TMPDIR 的平台写法')
 })
 
-ok('明确说明「唯一会累积的是 CEP 通道」并给手动清理', () => {
-  assert(/会累积|会留下旧安装包/.test(doc), '没点明累积风险')
+ok('写明 CEP 用稳定别名（不累积）与两种自动清扫的残片', () => {
+  assert(/稳定别名/.test(doc) && /同名覆盖/.test(doc), '没写明 CEP 用稳定别名、同名覆盖')
+  assert(/\.part/.test(doc) && /\.self-update/.test(doc), '缺 .part / .self-update 两种残片')
+  assert(/最多 1 个整包/.test(doc), '没写明整包上限')
   assert(/Remove-Item/.test(doc) && /rm -rf/.test(doc), '缺清理命令')
 })
 
@@ -88,7 +90,7 @@ ok('macOS 桌面 pkg 仍是 os.tmpdir()/iSparta/update + 装完删除', () => {
     '装完不再删 pkg，文档 §2 需同步')
 })
 
-ok('CEP 安装成功后删当前包、且不清扫其它版本（文档「会累积」的依据）', () => {
+ok('CEP 成功删包、失败留包、下载前清两种残片、安装中拒下载（文档 §3 的依据）', () => {
   const src = read('targets/cep/lib/cep-bridge.js')
   assert(/installState\.status === 'success'[\s\S]{0,160}unlinkSync\(file\)/.test(src),
     'CEP 成功安装后不再删当前包，文档 §3 需同步')
@@ -96,8 +98,19 @@ ok('CEP 安装成功后删当前包、且不清扫其它版本（文档「会累
   const end = src.indexOf('function cancelDownload')
   assert(start >= 0 && end > start, '找不到 startDownload 实现')
   const body = src.slice(start, end)
-  assert(!/readdirSync/.test(body),
-    'CEP 下载开始清扫同目录旧包了 —— 累积风险已消失，请更新文档 §3 的结论')
+  assert(body.indexOf('sweepUpdateResidue(dest)') >= 0,
+    '下载前不再清扫残片，文档 §3 的「下载开始前」一行需同步')
+  assert(/installState\.status === 'installing'/.test(body),
+    '安装中护栏没了，文档 §3 的「安装进行中」一行需同步')
+  const sweepAt = src.indexOf('function sweepUpdateResidue')
+  assert(sweepAt >= 0, '找不到 sweepUpdateResidue 实现')
+  const sweep = src.slice(sweepAt, start)
+  assert(/\.part'/.test(sweep) && /\.self-update'/.test(sweep),
+    '清扫的残片后缀变了，文档 §3 的残片清单需同步')
+  assert(!/readdirSync/.test(sweep),
+    '清扫改成 readdir 扫目录了，文档 §3 的「点名删除、不扫目录」需同步')
+  assert(!/unlinkSync\(dest\)/.test(sweep),
+    '清扫开始删整包了，文档 §3 的「整包上限 1 个」需同步')
 })
 
 /* ---------- ④ README 中英登记 ---------- */
@@ -118,6 +131,8 @@ const claimsUpdaterDir = (text) => text.indexOf(cacheDirName) >= 0 &&
   /pending/.test(text) && /installer\.exe/.test(text)
 const claimsTmpDir = (text) => /iSparta\\update/.test(text) && /iSparta\/update/.test(text)
 const linksDoc = (text) => text.indexOf(docPath) >= 0
+const claimsCepResidue = (text) => /稳定别名/.test(text) && /同名覆盖/.test(text) &&
+  /\.part/.test(text) && /\.self-update/.test(text) && /最多 1 个整包/.test(text)
 
 ok('负向对照①：把缓存目录名改错后「目录名一致」判据变红', () => {
   const mutated = doc.replace(new RegExp(cacheDirName, 'g'), 'isparta-updater-old')
@@ -137,6 +152,15 @@ ok('负向对照③：去掉 README 里的文档链接后「已登记」判据�
   const mutated = zh.split(docPath).join('docs/CHANGELOG.md')
   assert.strictEqual(linksDoc(zh), true, '正向 README 本应含链接')
   assert.strictEqual(linksDoc(mutated), false, '去掉链接后仍被判已登记')
+})
+
+ok('负向对照④：把 CEP 的「同名覆盖不累积」改回旧结论后判据变红', () => {
+  const mutated = doc
+    .split('稳定别名').join('版本化包名')
+    .split('同名覆盖').join('跨版本累积')
+    .split('最多 1 个整包').join('会留下旧包')
+  assert.strictEqual(claimsCepResidue(doc), true, '正向文档本应通过')
+  assert.strictEqual(claimsCepResidue(mutated), false, '改回旧结论后仍被判通过')
 })
 
 console.log('\nupdate-cache-doc L1: ' + passed + ' passed / ' + failures.length + ' failed')

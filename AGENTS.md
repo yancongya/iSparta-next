@@ -130,7 +130,7 @@ node scripts\dev\check.js all                # lint + test + pack + version + ce
 | 引导（3） | `onboarding-alpha-welcome` · `onboarding-cep-fit` · `onboarding-host-gate` |
 | 宿主 / 桥 / 调试 / 工具链（8） | `bridge-path-surface` · `cep-bridge-sync`（两份桥源逐字节一致，防手抄漂移） · `clipboard-copy-script`（剪贴板复制脚本单一源，防桌面 / CEP 手抄漂移） · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `toolchain-integrity` |
 | 落地页（2） | `landing-demo-single-source` · `landing-hero` |
-| 发版 / 更新（6） | `release-bilingual` · `release-notes` · `release-notes-scope` · `updateCheck` · `update-cache-doc`（文档路径与实现一致，issue #5） · `update-receipt-cleanup`（安装器回执清理位置 + version.json 必须是合法 JSON） |
+| 发版 / 更新（7） | `release-bilingual` · `release-notes` · `release-notes-scope` · `updateCheck` · `update-cache-doc`（文档路径与实现一致，issue #5） · `update-receipt-cleanup`（安装器回执清理位置 + version.json 必须是合法 JSON） · `cep-updater-cleanup`（CEP 下载前清 `.part`/`.self-update` 残片 + 安装中拒下载） |
 | 测试基建（1） | `l1-suite`（入口 / CI / 文档覆盖 / 命名自检） |
 
 **真机脚本（不进 `npm test`：要端口 / GUI / 真实安装态）**
