@@ -9,6 +9,10 @@
 
 !define ISPARTA_CEP_ID "io.github.isparta-next"
 !define ISPARTA_CEP_REL "resources\cep\io.github.isparta-next"
+; version.json 里的同一路径：JSON 字符串中反斜杠必须写成 \\，否则 \c 是非法转义，
+; 整个 version.json 解析失败 → 面板 updater:meta 把版本读成空（验收手册 C10）。
+; NSIS 字符串里的反斜杠是字面量，故这里写双反斜杠即为 JSON 转义。
+!define ISPARTA_CEP_REL_JSON "resources\\cep\\io.github.isparta-next"
 !include "FileFunc.nsh"
 
 Var ispartaInstallDesktop
@@ -21,6 +25,8 @@ Var ispartaCepCommonDest
 Var ispartaCepStage
 Var ispartaCepBackup
 Var ispartaResultPath
+; 安装回执目录的根（<ProgramData>\iSparta\update），见 customInit 里的说明
+Var ispartaProgramData
 Var ispartaResultStatus
 Var ispartaResultDetail
 Var ispartaResultCep
@@ -122,7 +128,7 @@ FunctionEnd
       RMDir /r "$ispartaCepStage"
       Return
     ${endIf}
-    FileWrite $0 "{$\"id$\":$\"${ISPARTA_CEP_ID}$\",$\"name$\":$\"iSparta$\",$\"displayName$\":$\"iSparta-next AE$\",$\"version$\":$\"${VERSION}$\",$\"installedAt$\":$\"${__DATE__} ${__TIME__}$\",$\"payload$\":$\"${ISPARTA_CEP_REL}$\",$\"source$\":$\"nsis$\"}"
+    FileWrite $0 "{$\"id$\":$\"${ISPARTA_CEP_ID}$\",$\"name$\":$\"iSparta$\",$\"displayName$\":$\"iSparta-next AE$\",$\"version$\":$\"${VERSION}$\",$\"installedAt$\":$\"${__DATE__} ${__TIME__}$\",$\"payload$\":$\"${ISPARTA_CEP_REL_JSON}$\",$\"source$\":$\"nsis$\"}"
     FileClose $0
     ${If} ${FileExists} "$ispartaCepBackup"
       ${IfNot} ${FileExists} "$ispartaCepCommonDest"
@@ -303,9 +309,21 @@ FunctionEnd
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/RESULTFILE=" $ispartaResultPath
-  ${If} $ispartaResultPath == ""
-    StrCpy $ispartaResultPath "$COMMONAPPDATA\iSparta\update\install-result.json"
+  ; 回执目录的根取 ProgramData。注意 NSIS 3.04 没有 $COMMONAPPDATA 常量：写了只会得到
+  ; 编译告警 6000「unknown variable/constant」并被忽略，路径会落到盘根 \iSparta\…。
+  ; 这里与 CEP 桥同源（process.env.ProgramData）读环境变量，缺失才回退系统默认位置。
+  ReadEnvStr $ispartaProgramData "ProgramData"
+  ${If} $ispartaProgramData == ""
+    StrCpy $ispartaProgramData "$SYSDIR\..\ProgramData"
   ${EndIf}
+  ${If} $ispartaResultPath == ""
+    StrCpy $ispartaResultPath "$ispartaProgramData\iSparta\update\install-result.json"
+  ${EndIf}
+  ; 清旧收据（只在此处执行一次）：CEP 面板每次更新都指定一个新的带时间戳回执文件，
+  ; 普通权限的面板进程删不掉提权写入的旧回执（Users 对已有文件只读），只增不减。
+  ; 安装器是提权上下文，是唯一能可靠清理的地方。必须在首次写回执之前；不要放进
+  ; ispartaWriteResult（它被调用多次）。目录不存在时 Delete 为空操作。
+  Delete "$ispartaProgramData\iSparta\update\install-result*.json"
   StrCpy $ispartaResultStatus "installing"
   StrCpy $ispartaResultDetail "started"
   StrCpy $ispartaResultCep "skipped"
