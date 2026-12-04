@@ -99,6 +99,25 @@
     }
   }
 
+  // 只读文件头 N 字节（取 PNG IHDR 位深只需 26B，避免把整张首帧读进内存）。
+  // 仅 Node 可用时支持；CEP 原生 fs API 只有整文件 readFile，此时返回 null，
+  // 调用方按「首帧位深未知」处理（不显示该行），不影响输出。
+  function readHead (p, n) {
+    if (!hasNode) { return null }
+    var len = Math.max(0, Math.min(Number(n) || 26, 4096))
+    var fd = -1
+    try {
+      fd = nodeFs.openSync(p, 'r')
+      var buf = Buffer.alloc(len)
+      var got = nodeFs.readSync(fd, buf, 0, len, 0)
+      return new Uint8Array(buf.subarray(0, got))
+    } catch (e) {
+      return null
+    } finally {
+      if (fd >= 0) { try { nodeFs.closeSync(fd) } catch (e2) { /* ignore */ } }
+    }
+  }
+
   function readdirSync (p) {
     if (hasNode) { return nodeFs.readdirSync(p) }
     var c = cepFs()
@@ -270,7 +289,8 @@
     writeFile: writeFile,
     remove: remove,
     statSize: statSize,
-    readDataUrl: readDataUrl
+    readDataUrl: readDataUrl,
+    readHead: readHead
   }
 
   var path = {
