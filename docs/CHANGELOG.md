@@ -364,6 +364,8 @@ GitHub Releases（latest*.yml + 安装包）
 | `src/ui-next/components/IsUpdateDialog.vue` / `IsUpdateDock.vue` | 更新对话框 / 右下角非阻断卡片（按 `auto.mode === 'installer'` 切 CEP 终态文案） |
 | `electron-updater@4.6.5` | 与 electron-builder 22 + GitHub provider 匹配 |
 
+**下载的安装包缓存在哪、会不会堆积**：桌面 Windows 在 `%LOCALAPPDATA%\isparta-next-updater`（`pending\` 在下次下载时清空、`installer.exe` 每次覆盖 → 恒定两个整包）；macOS pkg 装完即删；**CEP 通道**包名带版本号，跨版本会留下旧包，需手动清理。逐平台路径、清理命令与代码依据见 [`docs/AUTO-UPDATE-CACHE.md`](AUTO-UPDATE-CACHE.md)。
+
 **环境变量（测试/镜像）**：`ISPARTA_UPDATE_REPO`、`ISPARTA_UPDATE_BASE_URL`、`ISPARTA_UPDATE_API_URL`、`ISPARTA_FORCE_VERSION`、`ISPARTA_CEP_UPDATE_POLICY`（`none` / `notify-only` 可强制 CEP 侧退回仅提示）。
 
 **版本检查统一（桌面 ↔ CEP）**：判定逻辑只有一份 `checkUpdate`，三端各自只注入 `makeCheckDeps` 的宿主参数：

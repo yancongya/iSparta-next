@@ -129,7 +129,7 @@ node scripts\dev\check.js all                # lint + test + pack + version + ce
 | 引导（3） | `onboarding-alpha-welcome` · `onboarding-cep-fit` · `onboarding-host-gate` |
 | 宿主 / 桥 / 调试 / 工具链（6） | `bridge-path-surface` · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `toolchain-integrity` |
 | 落地页（2） | `landing-demo-single-source` · `landing-hero` |
-| 发版 / 更新（4） | `release-bilingual` · `release-notes` · `release-notes-scope` · `updateCheck` |
+| 发版 / 更新（5） | `release-bilingual` · `release-notes` · `release-notes-scope` · `updateCheck` · `update-cache-doc`（文档路径与实现一致，issue #5） |
 | 测试基建（1） | `l1-suite`（入口 / CI / 文档覆盖 / 命名自检） |
 
 **真机脚本（不进 `npm test`：要端口 / GUI / 真实安装态）**

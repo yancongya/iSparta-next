@@ -36,6 +36,7 @@
 - Roughly 8 seconds after launch the app checks **GitHub Releases** once (version + OS type only; turn it off in **Settings → Automatic update check**). When an update exists, a non-blocking corner card appears in-app; confirm to download, then **Restart to update**.
 - **Windows (NSIS) / Linux (AppImage) / macOS (pkg)** all support in-app updates; macOS asks for administrator permission. CI packages are unsigned, so the OS may ask you to allow opening. The **AE panel** reuses the same official installer and needs an After Effects restart afterwards.
 - Mechanics, architecture and limitations: [`docs/CHANGELOG.md`](docs/CHANGELOG.md#更新机制); release process: [`docs/RELEASE.md`](docs/RELEASE.md); free Windows signing: [`docs/SIGNPATH.md`](docs/SIGNPATH.md).
+- **Where downloaded installers go, and whether they pile up**: Windows installers stay in `%LOCALAPPDATA%\isparta-next-updater` (at most two full packages; `pending` is emptied on the next download), the macOS pkg is deleted after install. Only **in-panel AE updates** can leave old installers behind. Paths, cleanup commands and code references: [`docs/AUTO-UPDATE-CACHE.md`](docs/AUTO-UPDATE-CACHE.md).
 
 > **Install and update:** Windows and macOS installers are system-wide; the matching CEP extension is deployed when After Effects is detected. Desktop and AE panel share the same official installer — restart the app or After Effects when prompted. AE panel capabilities and upgrade boundary: [`docs/CEP-UPGRADE-SCOPE.md`](docs/CEP-UPGRADE-SCOPE.md).
 
@@ -376,6 +377,7 @@ Double-click friendly wrappers under `scripts/dev/`: `run-all-dev`, `run-dev-cep
 | Doc | Status | Purpose |
 | --- | --- | --- |
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | Current | Release history + in-app update mechanics (architecture / limits / local verification) |
+| [`docs/AUTO-UPDATE-CACHE.md`](docs/AUTO-UPDATE-CACHE.md) | Current | Where auto-update installers are cached and how they are cleaned up (Windows / macOS pkg / CEP) |
 | [`docs/BRIDGE.md`](docs/BRIDGE.md) | Current | Conversion-core bridge contract (ispartaAPI / node-env / processor) |
 | [`docs/CEP-UPGRADE-SCOPE.md`](docs/CEP-UPGRADE-SCOPE.md) | Current | CEP upgrade scope and dual-target boundary (shared vs injected) |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Guide | Release process (local CLI triggers the cloud build) |

@@ -34,6 +34,7 @@
 - 启动约 8 秒后向 **GitHub Releases** 检查一次版本（仅携带版本号与系统类型，可在 **默认设置 → 自动检查更新** 关闭）；发现新版在**应用内右下角**弹出非阻断卡片，确认后下载，完成后提示**重启以更新**。
 - **Windows（NSIS）/ Linux（AppImage）/ macOS（pkg）** 均支持应用内更新，macOS 安装时请求管理员权限；CI 包未签名，系统可能要求手动允许打开。**AE 面板**复用同一官方安装包，装完需重启 After Effects。
 - 机制、架构与限制见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md#更新机制)；发版步骤见 [`docs/RELEASE.md`](docs/RELEASE.md)；Windows 免费签名见 [`docs/SIGNPATH.md`](docs/SIGNPATH.md)。
+- **下载的安装包放在哪、会不会堆积**：Windows 安装版在 `%LOCALAPPDATA%\isparta-next-updater`（最多两个整包，下次下载时清空 `pending`），macOS pkg 装完即删；只有 **AE 面板内更新**会跨版本留下旧安装包。完整路径、清理命令与代码依据见 [`docs/AUTO-UPDATE-CACHE.md`](docs/AUTO-UPDATE-CACHE.md)。
 
 > **安装与更新**：Windows 与 macOS 安装包固定系统级；检测到 After Effects 时同步部署同版本 CEP。桌面版和 AE 面板共用官方安装包更新，完成后按提示重启桌面版或 After Effects。AE 面板能力与升级边界见 [`docs/CEP-UPGRADE-SCOPE.md`](docs/CEP-UPGRADE-SCOPE.md)。
 
@@ -425,6 +426,7 @@ iSparta-next/
 | 文档 | 状态 | 用途 |
 | --- | --- | --- |
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | 现状 | 版本记录 + 应用内更新机制（架构 / 限制 / 本地验证） |
+| [`docs/AUTO-UPDATE-CACHE.md`](docs/AUTO-UPDATE-CACHE.md) | 现状 | 自动更新安装包的缓存位置与清理（Windows / macOS pkg / CEP 分通道） |
 | [`docs/BRIDGE.md`](docs/BRIDGE.md) | 现状 | 转换核桥接口冻结（ispartaAPI / node-env / processor） |
 | [`docs/CEP-UPGRADE-SCOPE.md`](docs/CEP-UPGRADE-SCOPE.md) | 现状 | CEP 升级范围与双端边界（共有 vs 注入） |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | 手册 | 发版步骤（本地 CLI 触发云端打包） |
