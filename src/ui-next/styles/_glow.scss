@@ -1,0 +1,307 @@
+/* ==========================================================================
+   引导欢迎页 · 异形 alpha 光云（从 scripts/dev/guide-preview/index.html 移植）
+   真相源：docs/compose/spec/onboarding-alpha-welcome-port.md
+   规则：
+     · 只作用于欢迎步（.ob--welcome）：满亮光云 + 四边线性羽化到 alpha=0；
+       指导步（.ob--solid）换不透明面板 + 压淡的柔光底，从架构上根除边角裁切。
+     · 主核是纯色 blob + 8 值 border-radius 大幅摆动，blur 后形变仍可见；
+       不要退回径向渐变椭圆（等值线恒为椭圆、blur 后静止，已被否决）。
+     · 四边用「线性」遮罩只锁边、不锁中央形状；inset:0 不越窗（负 inset 出硬边）。
+     · 进场动画用 backwards 而非 forwards，避免锁死 transform 让按钮 hover 失效。
+     · 光云渐显挂 .glow-reveal 包裹层，不挂 .ob-glow-field（后者被真机钉相位采样）。
+   ========================================================================== */
+@import "bp";
+
+/* ---------- 欢迎步：满亮光云 ---------- */
+.ob-glow-field {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: none;
+  pointer-events: none;
+  overflow: hidden;
+  /* 四边线性淡出：仅边缘 12% 羽化到全透明，中央不遮罩 → 形变可见且不裁切。
+     mask-composite:intersect 取横纵交集，四角自然全透明。 */
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 12%, #000 88%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-composite: intersect;
+  /* blur 28：柔化 blob 边缘成「光云」，同时压掉透明窗 + 动画层采样的同心圆伪影；
+     saturate 循环保持主题色不发灰。 */
+  filter: blur(28px) saturate(124%);
+  animation: ob-glow-hue 12s var(--is-ease-std) infinite;
+  opacity: var(--is-glow-op, 1);
+}
+
+.ob--welcome .ob-glow-field { display: block; }
+
+/* 光云渐显：挂包裹层，0.9s 起与 logo 缩放位移同步 */
+.glow-reveal { animation: ob-intro-glow 1.2s var(--is-ease-std) 0.9s backwards; }
+
+.g-orb {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  will-change: transform, border-radius, opacity;
+}
+
+/* 主光云：主题色纯色 blob，靠 8 值 border-radius 大幅变形让轮廓持续改变。
+   内收到 left/top 12~14%、尺寸 72~76%，形变 + 位移不触边，四边再线性遮罩兜底。 */
+.g-orb--1 {
+  width: 72%;
+  height: 76%;
+  left: 14%;
+  top: 12%;
+  background: rgba(var(--is-glow-1), 0.94);
+  animation: ob-glow-drift1 7s var(--is-ease-std) infinite;
+}
+
+/* 强调色偏移（右上）：虚化染色，不单独成硬斑盖过主核形变 */
+.g-orb--2 {
+  width: 54%;
+  height: 58%;
+  right: 16%;
+  top: 14%;
+  background: radial-gradient(ellipse 60% 60% at center,
+    rgba(var(--is-glow-2), 0.3) 0%, rgba(var(--is-glow-2), 0.14) 62%, rgba(var(--is-glow-2), 0) 100%);
+  animation: ob-glow-drift2 9s var(--is-ease-std) infinite;
+}
+
+/* 辅色偏移（左下）：色温层次，同样虚化收边 */
+.g-orb--3 {
+  width: 52%;
+  height: 56%;
+  left: 16%;
+  bottom: 14%;
+  background: radial-gradient(ellipse 60% 60% at center,
+    rgba(var(--is-glow-3), 0.24) 0%, rgba(var(--is-glow-3), 0.1) 62%, rgba(var(--is-glow-3), 0) 100%);
+  animation: ob-glow-drift3 11s var(--is-ease-std) infinite;
+}
+
+/* 0→33→66→100 闭环，三枚周期 7/9/11s 互质避免同步。
+   形变可见的关键：主核形状本身的大幅变化（8 值 34%↔66% + ±5% 位移）
+   能穿过 blur 被看见；色斑只做主题色温层次。 */
+@keyframes ob-glow-drift1 {
+  0%, 100% { transform: translate3d(-5%, 3%, 0) scale(1); border-radius: 34% 66% 62% 38% / 40% 36% 64% 60%; opacity: 0.96; }
+  33% { transform: translate3d(5%, -4%, 0) scale(1.06); border-radius: 64% 36% 38% 62% / 62% 60% 40% 38%; opacity: 1; }
+  66% { transform: translate3d(1%, 5%, 0) scale(0.96); border-radius: 42% 58% 32% 68% / 56% 42% 58% 44%; opacity: 0.92; }
+}
+
+@keyframes ob-glow-drift2 {
+  0%, 100% { transform: translate3d(7%, -5%, 0) scale(1.05); border-radius: 62% 38% 40% 60% / 38% 62% 58% 42%; opacity: 0.9; }
+  33% { transform: translate3d(-6%, 6%, 0) scale(0.94); border-radius: 36% 64% 62% 38% / 60% 38% 42% 62%; opacity: 1; }
+  66% { transform: translate3d(4%, 7%, 0) scale(1); border-radius: 58% 42% 38% 62% / 44% 58% 40% 56%; opacity: 0.85; }
+}
+
+@keyframes ob-glow-drift3 {
+  0%, 100% { transform: translate3d(-4%, 5%, 0) scale(0.97); border-radius: 38% 62% 58% 42% / 60% 38% 42% 58%; opacity: 0.9; }
+  33% { transform: translate3d(6%, -6%, 0) scale(1.08); border-radius: 66% 34% 36% 64% / 36% 62% 64% 38%; opacity: 1; }
+  66% { transform: translate3d(-5%, -3%, 0) scale(1); border-radius: 44% 56% 64% 36% / 58% 44% 36% 62%; opacity: 0.85; }
+}
+
+/* 色温循环：blur 与静态值一致 28px，否则动画会把 28 覆盖回旧值 */
+@keyframes ob-glow-hue {
+  0%, 100% { filter: blur(28px) saturate(116%) hue-rotate(0deg); }
+  50% { filter: blur(28px) saturate(140%) hue-rotate(-12deg); }
+}
+
+/* ---------- 欢迎步主题：深字压亮光云 ---------- */
+/* 光云跟随主题色后，logo/字标/副标题/按钮统一到主题色系；只用深色调，
+   保证「深字压亮光云」的可读性。亮色砖橙系、暗色荧光黄绿系。 */
+.ob.ob--welcome .ob-step--welcome {
+  --is-accent: #c2410c;
+  --is-on-accent: #fffaf5;
+  --is-text: #2a201a;
+  --is-text-2: rgba(42, 32, 26, 0.82);
+  --is-text-3: rgba(42, 32, 26, 0.62);
+}
+
+.is-theme-dark .ob.ob--welcome .ob-step--welcome {
+  --is-accent: #c8f542;
+  --is-on-accent: #0c0f0e;
+  --is-text: #1c2a0e;
+  --is-text-2: rgba(28, 42, 14, 0.85);
+  --is-text-3: rgba(28, 42, 14, 0.65);
+}
+
+/* 三张能力卡保留可见（12-03 拍板），压在亮光云上改半透明 + blur 保对比。
+   预览台因隐藏卡没处理这项，产品这里单独补。 */
+.ob--welcome .ob-mini__item {
+  background: rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.65);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.ob--welcome .ob-mini__item:hover {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+.is-theme-dark .ob--welcome .ob-mini__item {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.is-theme-dark .ob--welcome .ob-mini__item:hover {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: #fff;
+}
+
+/* 副标题落在柔光较暗的下缘：加深墨色 + 极淡亮色描边，压在亮光云上也清晰 */
+.ob--welcome .ob-tagline {
+  font-weight: var(--is-fw-medium);
+  text-shadow: 0 1px 1px rgba(255, 250, 242, 0.5), 0 0 10px rgba(255, 250, 242, 0.35);
+}
+
+.is-theme-dark .ob--welcome .ob-tagline {
+  text-shadow: 0 1px 1px rgba(238, 248, 200, 0.6), 0 0 12px rgba(238, 248, 200, 0.45);
+}
+
+/* 欢迎步「开始使用」主按钮：复用 obDone 文案，不新增 i18n key */
+.ob-welcome-start {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--is-s-3);
+  margin-top: var(--is-s-2);
+  padding: 11px 22px;
+  border: 0;
+  border-radius: var(--is-r-sm);
+  background: #c2410c;
+  color: #fffaf5;
+  font-family: inherit;
+  font-size: var(--is-fs-base);
+  font-weight: var(--is-fw-semi);
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(194, 65, 12, 0.28);
+  transition: transform var(--is-dur-fast) var(--is-ease-std),
+    background-color var(--is-dur-fast) var(--is-ease-std);
+}
+
+.ob-welcome-start:hover { background: #9a3412; transform: translateY(-2px); }
+.ob-welcome-start:active { transform: translateY(0); }
+
+.ob-welcome-start__arrow { font-size: var(--is-fs-lg); line-height: 1; }
+
+.is-theme-dark .ob--welcome .ob-welcome-start {
+  background: #1c2a0e;
+  color: #c8f542;
+  box-shadow: 0 6px 20px rgba(28, 42, 14, 0.3);
+}
+
+.is-theme-dark .ob--welcome .ob-welcome-start:hover { background: #0f1808; }
+
+/* ---------- 欢迎步首次进场编排 ----------
+   0~0.3s logo 淡入放大居中 → 0.3~0.9s 停留 → 0.9~1.8s 缩放位移归位
+   + 光云 0.9s 同步渐显 → 1.6s 字标 / 1.75s 副标题 / 1.9s 卡片 / 2s 按钮依次出现。
+   ⚠ 全用 backwards：播完回落元素本来的 CSS，不锁 transform（否则按钮 hover 失效）。 */
+@keyframes ob-intro-logo {
+  0% { opacity: 0; transform: translateY(90px) scale(2.6); }
+  17% { opacity: 1; transform: translateY(90px) scale(2.6); }
+  50% { opacity: 1; transform: translateY(90px) scale(2.6); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ob-intro-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ob-intro-cta {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ob-intro-glow {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 产品 WelcomeDemo 自带的 wd-pop / wd-rise 在欢迎步让位给统一进场编排 */
+.ob.ob--welcome .brand__mark { animation: none; opacity: 1; transform: none; }
+.ob.ob--welcome .brand__svg { animation: ob-intro-logo 1.8s var(--is-ease-out) 0s backwards; }
+.ob.ob--welcome .brand__name { animation: ob-intro-rise 0.5s var(--is-ease-out) 1.6s backwards; }
+.ob.ob--welcome .ob-tagline { animation: ob-intro-rise 0.5s var(--is-ease-out) 1.75s backwards; }
+.ob.ob--welcome .ob-mini { animation: ob-intro-cta 0.52s var(--is-ease-out) 1.9s backwards; }
+.ob.ob--welcome .ob-welcome-start { animation: ob-intro-cta 0.52s var(--is-ease-out) 2s backwards; }
+
+/* ---------- 指导步：不透明面板 + 压淡柔光底 ----------
+   只在 .ob--solid 显示（欢迎步 display:none，不干扰已验证的 alpha 光云）。
+   与欢迎页复用同一套 --is-glow-* token，配色天然一致；但压得淡 + 大 blur +
+   内收，且叠在不透明 panel 底之上，保证卡片/正文/按钮可读性。 */
+.ob-solid-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: none;
+  pointer-events: none;
+  opacity: var(--is-solid-glow-op, 0.55);
+  filter: blur(44px) saturate(118%);
+  animation: ob-solid-hue 16s var(--is-ease-std) infinite;
+}
+
+.ob--solid .ob-solid-glow { display: block; }
+
+.s-orb {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  will-change: transform, border-radius, opacity;
+}
+
+.s-orb--1 {
+  width: 72%;
+  height: 78%;
+  left: 6%;
+  top: 4%;
+  background: radial-gradient(ellipse 58% 58% at center,
+    rgba(var(--is-glow-2), 0.34) 0%, rgba(var(--is-glow-2), 0.16) 52%, rgba(var(--is-glow-2), 0) 100%);
+  animation: ob-solid-drift1 15s var(--is-ease-std) infinite;
+}
+
+.s-orb--2 {
+  width: 68%;
+  height: 72%;
+  right: 6%;
+  bottom: 4%;
+  background: radial-gradient(ellipse 58% 58% at center,
+    rgba(var(--is-glow-3), 0.28) 0%, rgba(var(--is-glow-3), 0.13) 52%, rgba(var(--is-glow-3), 0) 100%);
+  animation: ob-solid-drift2 19s var(--is-ease-std) infinite;
+}
+
+@keyframes ob-solid-drift1 {
+  0%, 100% { transform: translate3d(-3%, 2%, 0) scale(1); border-radius: 40% 60% 56% 44% / 46% 42% 58% 54%; opacity: 0.9; }
+  33% { transform: translate3d(4%, -3%, 0) scale(1.05); border-radius: 60% 40% 44% 56% / 56% 58% 42% 44%; opacity: 1; }
+  66% { transform: translate3d(1%, 4%, 0) scale(0.96); border-radius: 46% 54% 38% 62% / 52% 46% 54% 48%; opacity: 0.85; }
+}
+
+@keyframes ob-solid-drift2 {
+  0%, 100% { transform: translate3d(3%, -2%, 0) scale(1.04); border-radius: 56% 44% 46% 54% / 42% 56% 54% 44%; opacity: 0.88; }
+  33% { transform: translate3d(-4%, 3%, 0) scale(0.95); border-radius: 42% 58% 60% 40% / 56% 44% 46% 54%; opacity: 1; }
+  66% { transform: translate3d(-1%, -3%, 0) scale(1); border-radius: 52% 48% 42% 58% / 48% 52% 44% 56%; opacity: 0.86; }
+}
+
+@keyframes ob-solid-hue {
+  0%, 100% { filter: blur(44px) saturate(112%) hue-rotate(0deg); }
+  50% { filter: blur(44px) saturate(132%) hue-rotate(-10deg); }
+}
+
+/* ---------- 降低动态效果：动画全停、元素可见（backwards 的隐藏起始态也要取消） ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ob-glow-field,
+  .glow-reveal,
+  .g-orb,
+  .ob-solid-glow,
+  .s-orb,
+  .ob.ob--welcome .brand__svg,
+  .ob.ob--welcome .brand__name,
+  .ob.ob--welcome .ob-tagline,
+  .ob.ob--welcome .ob-mini,
+  .ob.ob--welcome .ob-welcome-start {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

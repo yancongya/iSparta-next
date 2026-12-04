@@ -146,6 +146,15 @@ body.is-theme-dark,
   --is-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.60);
   --is-glow: 0 0 0 1px rgba(200, 245, 66, 0.25), 0 8px 28px rgba(200, 245, 66, 0.12);
 
+  /* 引导欢迎页光云（暗色：淡黄绿主核 + 荧光黄绿 + cool 青，冷暖层次）。
+     语义名与预览台 guide-preview/index.html 一一对应，勿单独漂移。
+     注意 --is-glow 是阴影、--is-glow-1/2/3 是 RGB 分量，二者不同用途。 */
+  --is-glow-1: 226, 244, 186;
+  --is-glow-2: 200, 245, 66;
+  --is-glow-3: 107, 215, 255;
+  --is-glow-op: 1;
+  --is-solid-glow-op: 0.58;
+
   /* 滚动条 */
   --is-scrollbar: rgba(232, 240, 230, 0.16);
   --is-scrollbar-hover: rgba(232, 240, 230, 0.30);
@@ -244,6 +253,13 @@ body.is-theme-light,
   --is-shadow-lg: 0 22px 56px rgba(28, 25, 23, 0.18);
   --is-glow: 0 0 0 1px rgba(194, 65, 12, 0.2), 0 8px 24px rgba(194, 65, 12, 0.1);
 
+  /* 引导欢迎页光云（亮色：暖白主核 + 砖橙 + violet 紫）。与预览台一一对应。 */
+  --is-glow-1: 248, 238, 228;
+  --is-glow-2: 234, 120, 60;
+  --is-glow-3: 183, 155, 255;
+  --is-glow-op: 0.9;
+  --is-solid-glow-op: 0.44;
+
   --is-scrollbar: rgba(28, 25, 23, 0.2);
   --is-scrollbar-hover: rgba(28, 25, 23, 0.36);
 
@@ -300,6 +316,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
   transition: background-color var(--is-dur-base) var(--is-ease-std),
     color var(--is-dur-base) var(--is-ease-std);
+}
+
+/* 异形 alpha 欢迎页：桌面引导独立窗是 transparent:true，但 body 默认有实底
+   （--is-bg）会把整个窗口铺满，桌面透不出来、光云四边 alpha 也被盖掉。
+   仅引导独立窗的欢迎步挂这个类（由 Onboarding.vue 按 isWelcome + 宿主切换），
+   让 body 真的透明；进指导步 / CEP / 工作台一律不挂，沿用正常实底。
+   ⚠ 必须 !important：body 基础规则与主题类都设了 background，普通覆盖压不住。 */
+body.ob-alpha-transparent {
+  background: transparent !important;
 }
 
 h1, h2, h3, h4, h5, h6, p {

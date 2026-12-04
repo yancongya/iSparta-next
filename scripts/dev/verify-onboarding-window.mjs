@@ -4,7 +4,10 @@
  * 覆盖：清完成标记 → 触发 onboarding:open → 断言窗口 frameless / 尺寸 1120×780
  *      → 主窗已隐藏 → 关闭引导 → 断言主窗回来。
  *
- * 用法：IS_TEST=1 node scripts/dev/verify-onboarding-window.mjs
+ * 用法：先起 Web dev（`npm run serve`，:8081），再
+ *      IS_TEST=1 WEBPACK_DEV_SERVER_URL=http://127.0.0.1:8081/ npx electron scripts/dev/verify-onboarding-window.mjs
+ *      （WorkBuddy 环境自带 ELECTRON_RUN_AS_NODE=1，必须 unset，否则 Electron 被当纯 Node 跑）
+ *      不带 WEBPACK_DEV_SERVER_URL 时走 app:// 协议，仅打包产物可用。
  */
 import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'node:path'

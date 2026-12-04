@@ -117,7 +117,11 @@ function openOnboardingWindow () {
     maximizable: true,
     fullscreen: false,
     autoHideMenuBar: true,
-    backgroundColor: '#0c0f0e',
+    // 异形 alpha 欢迎页需要透明窗：欢迎步光云四边羽化到 alpha≈0，透出桌面；
+    // 进入指导步骤后 Onboarding.vue 会给 .ob 加不透明底，所以只有欢迎步透。
+    // ⚠ 不设 backgroundColor（设了会盖掉透明）；frameless + transparent 在 win/mac
+    //   的阴影/圆角行为需在真机验（见 docs/compose/spec/onboarding-alpha-welcome-port.md）。
+    transparent: true,
     icon: path.join(__static, 'icons/icon.' + (process.platform === 'win32' ? 'ico'
       : process.platform === 'darwin' ? 'icns' : 'png')),
     webPreferences: onboardingWebPreferences()

@@ -88,9 +88,11 @@ contextBridge.exposeInMainWorld('ispartaAPI', {
     get sep () { return path.sep }
   },
   os: { tmpdir: () => os.tmpdir() },
+  // 与真实 src/preload.js 同构：只暴露 cwd / env，不伪造 versions.electron。
+  // 真机 contextIsolation 下渲染层没有 window.process，验收环境也不该有——
+  // 否则 99f706d 那类「读 window.process.versions.electron」的误判会被假绿灯掩盖（issue #4）。
   process: {
     cwd: () => process.cwd(),
-    env: { NODE_ENV: 'development' },
-    versions: { electron: '28.3.3' }
+    env: { NODE_ENV: 'development' }
   }
 })

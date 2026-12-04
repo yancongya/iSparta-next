@@ -1,5 +1,20 @@
 <template>
-  <div class="ob" :class="{ 'ob--cep': isCep }">
+  <div class="ob" :class="{ 'ob--cep': isCep, 'ob--standalone': canControlWindow, 'ob--welcome': isWelcome, 'ob--solid': !isWelcome }">
+    <!-- 异形 alpha 光云：欢迎步满亮透出桌面（四边羽化 alpha≈0）；
+         指导步换压淡柔光底。两层常驻 DOM，只靠 class 切 display，避免进出场闪烁。
+         光云在最底层（z0），顶栏 / 内容 / 页脚压在其上。 -->
+    <div class="ob-glow-field" aria-hidden="true">
+      <div class="glow-reveal">
+        <i class="g-orb g-orb--1"></i>
+        <i class="g-orb g-orb--2"></i>
+        <i class="g-orb g-orb--3"></i>
+      </div>
+    </div>
+    <div class="ob-solid-glow" aria-hidden="true">
+      <i class="s-orb s-orb--1"></i>
+      <i class="s-orb s-orb--2"></i>
+    </div>
+
     <!-- 顶栏：拖拽区 + 面板名 + 右上角设置（主题 · 语言）；桌面独立窗另有自绘窗口按钮 -->
     <header class="ob-top">
       <span class="ob-top__name">{{ $t('obPanelName') }}</span>
@@ -97,6 +112,10 @@
             :key="current.key"
             class="ob-step"
             :class="'ob-step--' + current.key"
+            v-bind="current.key === 'welcome' ? { langLabel, themeLabel } : {}"
+            @start="next"
+            @cycle-lang="cycleLang"
+            @cycle-theme="cycleTheme"
           />
         </transition>
       </div>
@@ -145,6 +164,7 @@ import AeStep from './steps/AeStep.vue'
 import FinishStep from './steps/FinishStep.vue'
 
 const LANG_LABELS = { 'zh-cn': '简体', 'zh-tw': '繁體', 'en-us': 'EN' }
+const LANG_LABELS_ORDER = ['zh-cn', 'zh-tw', 'en-us']
 
 /** 宿主桥；CEP / browser-mock 下 windowApi.window 不存在，窗口按钮整组隐藏 */
 const windowApi = (typeof window !== 'undefined' && window.ispartaAPI) || null
@@ -184,6 +204,9 @@ export default {
     current () { return this.steps[this.index] || this.steps[0] },
     currentComponent () { return this.current.component },
     isLast () { return this.index >= this.steps.length - 1 },
+    // 欢迎步（第 1 步）走异形 alpha 光云 + 透明底；其余步骤走不透明面板 + 柔光底。
+    // 两阶段切换与预览台 render() 的 glow-full / solid 分工一致。
+    isWelcome () { return this.index === 0 },
     themeOptions () {
       return [
         { label: this.$t('themeSystem'), value: 'system', icon: 'globe' },
@@ -219,10 +242,13 @@ export default {
     if (windowApi && windowApi.window && typeof windowApi.window.onMaximizedChange === 'function') {
       this.unwatchMax = windowApi.window.onMaximizedChange((v) => { this.maximized = v })
     }
+    // 欢迎步 alpha：进独立窗就按当前 index 同步 body 透明标记（首屏即欢迎步）
+    this.syncBodyAlpha()
   },
   beforeDestroy () {
     if (this.unwatchTheme) { this.unwatchTheme() }
     if (this.unwatchMax) { this.unwatchMax() }
+    this.clearBodyAlpha()
     document.removeEventListener('keydown', this.onKeydown)
     document.removeEventListener('click', this.onDocClick)
   },
@@ -231,7 +257,25 @@ export default {
     // 点弹层外部关闭（弹层与按钮各自 stop 冒泡，故此处只收「外部点击」）
     document.addEventListener('click', this.onDocClick)
   },
+  watch: {
+    // 欢迎步 ↔ 指导步切换时同步 body 透明：桌面独立窗欢迎步要透出桌面，
+    // 其余步骤 / CEP 浮层一律保留实底（CEP 背后是 AE 面板，透明会露馅）。
+    isWelcome () { this.syncBodyAlpha() }
+  },
   methods: {
+    /* ---------- 欢迎步 alpha：body 透明标记 ----------
+       桌面引导是 transparent:true 的独立窗，但全局 body 有 --is-bg 实底会铺满窗口、
+       盖掉光云四边 alpha，桌面透不出来。欢迎步给 body 挂 ob-alpha-transparent
+       让实底消失；进指导步 / CEP / 组件销毁一律清掉。
+       ⚠ 只在桌面独立窗做（canControlWindow）：CEP 是 AE 面板里的浮层，body 透明会露出幕布。 */
+    syncBodyAlpha () {
+      if (!this.canControlWindow || !this.isWelcome) { this.clearBodyAlpha(); return }
+      if (typeof document !== 'undefined') { document.body.classList.add('ob-alpha-transparent') }
+    },
+    clearBodyAlpha () {
+      if (typeof document !== 'undefined') { document.body.classList.remove('ob-alpha-transparent') }
+    },
+
     /* ---------- 步骤推进 ---------- */
     next () {
       if (this.isLast) { this.finish(); return }
@@ -271,6 +315,17 @@ export default {
       if (mode === MODE_SYSTEM) { ThemeManager.followSystem() } else { ThemeManager.set(mode) }
       this.themeMode = ThemeManager.getMode()
       this.themeResolved = ThemeManager.get()
+    },
+
+    /** 欢迎卡「双主题」：亮暗两态循环，不走 system（卡片点击要每次都有肉眼可见变化） */
+    cycleTheme () {
+      this.applyTheme(this.themeResolved === 'dark' ? 'light' : 'dark')
+    },
+
+    /** 欢迎卡「多语言」：简中 → 繁體 → EN → 简中，同样跳过 system */
+    cycleLang () {
+      const i = LANG_LABELS_ORDER.indexOf(this.$i18n.locale)
+      this.applyLang(LANG_LABELS_ORDER[(i + 1) % LANG_LABELS_ORDER.length])
     },
 
     /** 读存储里的语言模式（可能是 'system'，也可能是显式 locale） */
@@ -327,6 +382,35 @@ export default {
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* 欢迎步：透明底让异形光云透出桌面；光云绘制在最底层（z0），
+   顶栏 / 内容 / 页脚一律抬到其上，欢迎步与指导步都压得住光云。
+   顶栏必须比内容区高一层：右上角设置弹层从 44px 顶栏向下溢出，
+   若与 .ob-screen 同为 z-index:1，后者的 .ob-step-scroll 会在命中测试中
+   盖住弹层（看得见、点不到），主题/语言分段控件就都失效。 */
+/* 欢迎步默认实底：浮层模式（CEP 面板、桌面 web mockup、落地页 demo）背后是
+   AE 任务列表或工作台，透明会把它透出来 —— 看起来像引导没盖住。
+   只有真桌面独立窗才需要透桌面（异形光云的 alpha 区）。
+   判据用 preload 的 window 动作组（canControlWindow），不能用 hostAdapter.kind：
+   mock 会注入同形 ispartaAPI.ipc，单判 kind 会误伤 landing demo。 */
+.ob--welcome { background: var(--is-bg); }
+.ob--standalone.ob--welcome { background: transparent; }
+.ob-top { position: relative; z-index: 2; }
+.ob-screen,
+.ob-foot { position: relative; z-index: 1; }
+
+/* 欢迎步是干净一屏：隐藏进度点与页脚（与预览台 glow-full 分工一致）；
+   「开始使用」按钮在欢迎步内容里，点它进第 2 步切不透明面板。 */
+.ob--welcome .ob-dots,
+.ob--welcome .ob-foot { display: none; }
+
+/* 欢迎步是纯沉浸式一屏：整条顶栏（面板名 / 设置胶囊 / 窗口按钮）都不显示。
+   语言与主题改由下方两张能力卡点击循环；进入指导步骤后顶栏照常出现。 */
+.ob--welcome .ob-top { display: none; }
+
+/* 无顶栏后整个欢迎页就是拖拽区（frameless 窗口仍可拖动），
+   卡片和按钮单独退出拖拽区，否则点击会被系统拖拽吞掉。 */
+.ob--welcome { -webkit-app-region: drag; }
 
 /* ---------- 顶栏 ---------- */
 .ob-top {
@@ -512,6 +596,11 @@ export default {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  /* 只保留纵向滚动。步骤切换动画用 translateX(±18px)，
+     若只写 overflow-y:auto，overflow-x 会被连带算成 auto，
+     Electron/Windows 的实体滚动条会把这 18px 当成横向溢出，
+     于是在每次上一步/下一步时冒出一条左右滚动轴。 */
+  overflow-x: hidden;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -627,6 +716,8 @@ export default {
    断点统一取 styles/_bp.scss，禁止手写 360/480/820 等字面值。
    ========================================================================== */
 @import "../styles/bp";
+/* 异形 alpha 光云 + 欢迎步进场编排（移植自预览台，非 scoped 以覆盖子组件） */
+@import "../styles/glow";
 
 .ob-pane {
   display: flex;
@@ -924,6 +1015,27 @@ export default {
 
   .ob-card:hover,
   .ob-line:hover { transform: none; }
+}
+</style>
+
+<!-- 非 scoped：覆盖 tokens.css 的全局 :focus-visible，且必须命中子组件里的 button -->
+<style lang="scss">
+/* 引导窗是短流程固定操作，点击「上一步 / 下一步 / 分段选项」后残留的
+   accent 焦点环会被误读成选中/报错。这里只在 onboarding 内去掉按钮 outline；
+   主工作台的键盘焦点样式保持不变。 */
+.ob button:focus,
+.ob button:focus-visible,
+.ob [role="button"]:focus,
+.ob [role="button"]:focus-visible {
+  outline: none !important;
+}
+
+/* 欢迎卡 / 开始按钮是欢迎页上唯一的交互岛，必须退出整页拖拽区 */
+.ob--welcome .ob-mini__item,
+.ob--welcome .ob-welcome-start,
+.ob--welcome .ob-mini__item *,
+.ob--welcome .ob-welcome-start * {
+  -webkit-app-region: no-drag;
 }
 </style>
 

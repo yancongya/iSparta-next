@@ -511,7 +511,7 @@ module.exports = {
     "obWinRestore":"向下還原",
     "obWinClose":"關閉",
     "obWelcomeSub":"PNG 序列 / APNG / WebP / GIF 互轉與壓縮",
-    "obWelcomeHint":"右上角可隨時切換佈景與語言；看完後可用頂欄「?」重新開啟本引導。",
+    "obWelcomeHint":"點擊「多語言」「雙佈景」卡片可循環切換；看完後可用頂欄「?」重新開啟本引導。",
     "obWelcomeLang":"多語言",
     "obWelcomeLangD":"繁中 · 簡中 · English",
     "obWelcomeTheme":"雙佈景",

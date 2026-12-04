@@ -1,7 +1,7 @@
 // hostAdapter：双端只换实现，不换调用方（docs/EXEC-WAVE2.md §2.1）
 // W6-shell 可继续扩展 openPath/pickFolder 细节；此处先冻结接口名与 supportsCompImport。
 /* global window */
-import { getChildProcess, getProcessBridge } from './node-env'
+import { getChildProcess, getProcessBridge, isMockEnv } from './node-env'
 
 function detectKind () {
   if (typeof window === 'undefined') { return 'browser-mock' }
@@ -9,6 +9,11 @@ function detectKind () {
   if (window.__adobe_cep__ || window.cep || window.ispartaCS || window.ispartaCepBridge) {
     return 'cep'
   }
+  // 纯浏览器 mock（桌面 mockup :8081 / CEP mockup :8082 / 落地页 demo）会注入与
+  // preload 同形的 ispartaAPI.ipc，但不能算 Electron：RootGate 靠 kind 判断
+  // 「引导是独立窗还是浮层」，误判成 electron 会让落地页点 (?) 永远弹不出引导。
+  // 判据复用 node-env 的单一真相源（安装标志 + 落地页构建标志）。
+  if (isMockEnv()) { return 'browser-mock' }
   if (window.ispartaAPI && window.ispartaAPI.ipc) {
     return 'electron'
   }

@@ -5,7 +5,18 @@
     <p class="ob-tagline">{{ $t('obWelcomeSub') }}</p>
 
     <ul class="ob-mini">
-      <li v-for="m in minis" :key="m.title" class="ob-mini__item">
+      <li
+        v-for="m in minis"
+        :key="m.title"
+        class="ob-mini__item"
+        :class="{ 'is-action': !!m.action }"
+        :role="m.action ? 'button' : null"
+        :tabindex="m.action ? 0 : null"
+        :aria-label="m.aria || null"
+        @click="onMini(m)"
+        @keydown.enter="onMini(m)"
+        @keydown.space.prevent="onMini(m)"
+      >
         <span class="ob-mini__ico"><is-icon :name="m.icon" size="sm" /></span>
         <span class="ob-mini__t">{{ m.title }}</span>
         <span class="ob-mini__d">{{ m.text }}</span>
@@ -13,6 +24,13 @@
     </ul>
 
     <p class="ob-note">{{ $t('obWelcomeHint') }}</p>
+
+    <!-- 欢迎页唯一主按钮：点它进第 2 步，外壳 .ob 从 glow-full 切到 solid 不透明面板。
+         文案复用 obDone（开始使用），不新增 i18n key；箭头纯装饰。 -->
+    <button type="button" class="ob-welcome-start" @click="$emit('start')">
+      <span>{{ $t('obDone') }}</span>
+      <span class="ob-welcome-start__arrow" aria-hidden="true">↗</span>
+    </button>
   </section>
 </template>
 
@@ -23,13 +41,35 @@ import WelcomeDemo from '../demos/WelcomeDemo.vue'
 export default {
   name: 'WelcomeStep',
   components: { WelcomeDemo },
+  props: {
+    langLabel: { type: String, default: '' },
+    themeLabel: { type: String, default: '' }
+  },
   computed: {
     minis () {
       return [
-        { icon: 'globe', title: this.$t('obWelcomeLang'), text: this.$t('obWelcomeLangD') },
-        { icon: 'sun', title: this.$t('obWelcomeTheme'), text: this.$t('obWelcomeThemeD') },
+        {
+          icon: 'globe',
+          title: this.$t('obWelcomeLang'),
+          text: this.langLabel || this.$t('obWelcomeLangD'),
+          action: 'lang',
+          aria: this.$t('language') + '：' + (this.langLabel || this.$t('obWelcomeLangD'))
+        },
+        {
+          icon: 'sun',
+          title: this.$t('obWelcomeTheme'),
+          text: this.themeLabel || this.$t('obWelcomeThemeD'),
+          action: 'theme',
+          aria: this.$t('appearance') + '：' + (this.themeLabel || this.$t('obWelcomeThemeD'))
+        },
         { icon: 'box', title: this.$t('obWelcomeMulti'), text: this.$t('obWelcomeMultiD') }
       ]
+    }
+  },
+  methods: {
+    onMini (m) {
+      if (m.action === 'lang') { this.$emit('cycle-lang') }
+      if (m.action === 'theme') { this.$emit('cycle-theme') }
     }
   }
 }
@@ -73,12 +113,17 @@ export default {
     transform var(--is-dur-base) var(--is-ease-out);
 }
 
-/* 整卡一起抬：图标+标题+说明作为一个整体动，不做局部动画 */
-.ob-mini__item:hover {
+/* 整卡一起抬：图标+标题+说明作为一个整体动，不做局部动画。
+   只有可点卡片（语言 / 主题）才有 hover / active，第三张是静态说明卡。 */
+.ob-mini__item.is-action { cursor: pointer; }
+
+.ob-mini__item.is-action:hover {
   border-color: var(--is-border-hi);
   background: var(--is-elevated);
   transform: translateY(-2px);
 }
+
+.ob-mini__item.is-action:active { transform: translateY(0) scale(0.99); }
 
 .ob-mini__ico {
   display: flex;
@@ -129,6 +174,6 @@ export default {
       background-color var(--is-dur-fast) var(--is-ease-std);
   }
 
-  .ob-mini__item:hover { transform: none; }
+  .ob-mini__item.is-action:hover { transform: none; }
 }
 </style>

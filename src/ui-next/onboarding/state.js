@@ -60,6 +60,25 @@ function hostIpc () {
 }
 
 /**
+ * 是否真桌面（Electron 主窗）。open()/close() 是否发 IPC 的唯一判据。
+ *
+ * ⚠ 不能用 window.process.versions.electron（99f706d 踩过）：
+ *   contextIsolation + sandbox 下渲染进程没有 window.process，真机恒为「浏览器」，
+ *   于是 IPC 不发、浮层又被 RootGate 关掉 → 点 (?) 完全没反应（issue #4）。
+ *   同坑注释见 src/components/projectList/menu.js。
+ * ⚠ 也不能只用 hostAdapter.kind === 'electron'：
+ *   浏览器 mock 注入了 ispartaAPI.ipc，detectKind 同样返回 electron，会白发 IPC。
+ * 唯一三端互斥的信号 = preload 注入的 ispartaAPI.window 无边框窗动作组，
+ *   CEP / browser-mock 下整组不存在（preload.js 注释明示按存在性探测）。
+ */
+function isElectronDesktop () {
+  try {
+    const api = (typeof window !== 'undefined' && window.ispartaAPI) || null
+    return !!(api && api.window && typeof api.window.close === 'function')
+  } catch (e) { return false }
+}
+
+/**
  * 读取存储记录。
  * @returns {{ ok: boolean, record: object|null }}
  *   ok=false 表示**桥不可用**（与「还没有记录」区分）
@@ -117,10 +136,9 @@ export function shouldAutoOpen () {
  */
 export function open () {
   const ipc = hostIpc()
-  const isBrowser = typeof window !== 'undefined' && !(window.process && window.process.versions && window.process.versions.electron)
   // 升级复播 → 轻量「更新说明」；首装 → 完整引导。桌面独立窗也带上 mode 便于后续分流。
   state.mode = isUpgradeReplay() ? 'upgrade' : 'first'
-  if (!isBrowser && hostAdapter.kind === 'electron' && ipc && typeof ipc.send === 'function') {
+  if (isElectronDesktop() && hostAdapter.kind === 'electron' && ipc && typeof ipc.send === 'function') {
     try {
       ipc.send('onboarding:open')
       return
@@ -131,8 +149,7 @@ export function open () {
 
 export function close () {
   const ipc = hostIpc()
-  const isBrowser = typeof window !== 'undefined' && !(window.process && window.process.versions && window.process.versions.electron)
-  if (!isBrowser && hostAdapter.kind === 'electron' && ipc && typeof ipc.send === 'function') {
+  if (isElectronDesktop() && hostAdapter.kind === 'electron' && ipc && typeof ipc.send === 'function') {
     try {
       ipc.send('onboarding:close')
     } catch (e) { /* ignore */ }

@@ -511,7 +511,7 @@ module.exports = {
     "obWinRestore":"Restore down",
     "obWinClose":"Close",
     "obWelcomeSub":"PNG sequence / APNG / WebP / GIF conversion and compression",
-    "obWelcomeHint":"Switch theme and language from the top-right at any time. Reopen this guide later with the \u201c?\u201d button in the top bar.",
+    "obWelcomeHint":"Click the Language and Theme cards to cycle through options. Reopen this guide later with the \u201c?\u201d button in the top bar.",
     "obWelcomeLang":"Multilingual",
     "obWelcomeLangD":"Simplified \u00b7 Traditional \u00b7 English",
     "obWelcomeTheme":"Two themes",
