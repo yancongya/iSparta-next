@@ -181,25 +181,86 @@
     const tabs = Array.from(document.querySelectorAll('[data-demo-tab]'));
     if (!modal || !openBtn) return;
 
+    // 关窗时清掉兜底计时器，避免快速开关弹窗留下多个定时器
+    let guideDone = false;
+    let guideTimer = 0;
+
+    /* 引导阶段：tab 栏先不出现，整个弹窗让给引导页（见 .is-guiding 样式）。
+       引导走完 —— 点「开始使用」/「跳过」，demo 端回 isparta-demo-guide-done —— 才露出双 tab。 */
+    function setGuiding(on) {
+      guideDone = !on;
+      modal.classList.toggle('is-guiding', on);
+      tabs.forEach((t) => { t.disabled = on; });
+      if (on) {
+        tabs.forEach((t) => t.classList.toggle('is-active', t.getAttribute('data-demo-tab') === 'desktop'));
+      }
+      if (on) {
+        // 兜底：旧产物 / 脚本异常收不到回信号时，别把 tab 永久锁死
+        clearTimeout(guideTimer);
+        guideTimer = setTimeout(() => { if (!guideDone) setGuiding(false); }, 25000);
+      } else {
+        clearTimeout(guideTimer);
+      }
+    }
+
+    function demoUrl(base, params) {
+      const lang = encodeURIComponent(document.documentElement.lang || 'zh-CN');
+      // t= 时间戳：每次打开弹窗都从头走一遍引导，避免 iframe 复用上次的完成态
+      const qs = new URLSearchParams(Object.assign({ embed: 'landing', lang, t: String(Date.now()) }, params));
+      return `${base}?${qs.toString()}`;
+    }
+
     function switchTab(mode) {
       tabs.forEach((t) => t.classList.toggle('is-active', t.getAttribute('data-demo-tab') === mode));
       if (frame) frame.hidden = mode !== 'desktop';
       if (cepFrame) cepFrame.hidden = mode !== 'cep';
 
-      const host = window.location.hostname || '127.0.0.1';
+      // 两端都走 landing/demo* 静态产物（与首页 hero / 04 区块同一份），
+      // 不再依赖本地 8082 dev server —— 公网上那个端口不存在，CEP tab 会空白。
+      // CEP 端不带 guide：引导只演一遍，切到 CEP 直接看面板。
       if (mode === 'desktop' && frame && !frame.getAttribute('src')) {
-        frame.setAttribute('src', '../demo/');
+        frame.setAttribute('src', demoUrl('../demo/index.html', { guide: '1' }));
       } else if (mode === 'cep' && cepFrame && !cepFrame.getAttribute('src')) {
-        cepFrame.setAttribute('src', `http://${host}:8082/?mock=1`);
+        cepFrame.setAttribute('src', demoUrl('../demo-cep/index.html', { mock: '1' }));
       }
     }
 
     function openModal() {
-      modal.hidden = false;
+      setGuiding(true);
+      // 每次打开都从引导开始：清掉 CEP 旧画面，desktop 重新加载并强制带 guide=1
+      if (cepFrame) cepFrame.removeAttribute('src');
+      if (frame) frame.setAttribute('src', demoUrl('../demo/index.html', { guide: '1' }));
       switchTab('desktop');
+      modal.hidden = false;
     }
 
+    /* 两个 iframe 都是真实应用：挂载后把当前语言/主题推给它们，避免面板自己猜成系统主题。
+       主题固定推 dark —— /dev/ 是深色工程版式（dev.css 只有一套深色调色板），
+       面板跟页面一致才对得上；语言仍跟随页面切换。 */
+    function syncAppearance() {
+      const payload = {
+        type: 'isparta-demo-appearance',
+        language: document.documentElement.lang,
+        theme: 'dark'
+      };
+      [frame, cepFrame].forEach((f) => {
+        if (!f || !f.getAttribute('src') || !f.contentWindow) return;
+        f.contentWindow.postMessage(payload, '*');
+      });
+    }
+    window.addEventListener('message', (event) => {
+      if (event.data === 'isparta-demo-ready' || event.data === 'isparta-demo-cep-ready') syncAppearance();
+      // demo 端引导结束（开始使用 / 跳过 / 关闭）→ 露出 Desktop / AE CEP
+      if (event.data === 'isparta-demo-guide-done' && !guideDone) {
+        setGuiding(false);
+        syncAppearance();
+      }
+    });
+    document.addEventListener('is:theme-change', syncAppearance);
+    document.addEventListener('is:lang-applied', syncAppearance);
+
     function closeModal() {
+      clearTimeout(guideTimer);
       modal.hidden = true;
     }
 

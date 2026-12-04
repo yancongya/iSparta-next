@@ -1,0 +1,141 @@
+/**
+ * 落地页 mockup 单一来源守卫（L1，纯静态）
+ *
+ * 背景：首页 04「AFTER EFFECTS」原来是一份手写 HTML/CSS 复刻的 CEP 面板
+ * （141 条 .cep-* 规则 + 200 行交互脚本），和 dev 弹窗里的真应用是两套东西，
+ * 每次改 UI 都要同步两份、且永远慢一拍。现改为：demo 构建一次产出
+ * landing/demo（桌面）与 landing/demo-cep（CEP），首页 hero / 04 / dev 弹窗
+ * 三处全部引用静态产物，UI 只维护 src/ 一份。
+ *
+ * 覆盖：① 构建脚本同时产出两端；② CEP demo 走独立模板、不引 /lib 桥；
+ *      ③ 首页 04 只留 iframe；④ 首页/样式/脚本里不再有手写复刻残留；
+ *      ⑤ dev 弹窗不再硬编码 :8082；⑥ 应用侧补了 demo 就绪/外观同步。
+ * 负向对照：把旧的手写标记、旧 dev 地址、旧样式块、旧 mock 门控喂进来，
+ *          对应用例必须变红——否则守卫无效（防假通过）。
+ */
+const fs = require('fs')
+const path = require('path')
+
+const ROOT = path.join(__dirname, '..')
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8')
+const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '')
+
+let passed = 0
+let failed = 0
+function ok (name, cond, extra) {
+  if (cond) { passed++; console.log('  ✓ ' + name) } else { failed++; console.log('  ✗ ' + name + (extra ? '  ' + JSON.stringify(extra) : '')) }
+}
+
+const pkg = JSON.parse(read('package.json'))
+const uiService = read('scripts/dev/ui-service.js')
+const vueConfig = read('vue.config.js')
+const demoHtml = read('src/cep/index.demo.html')
+const cepIndex = read('src/cep/index.html')
+const index = read('landing/index.html')
+const css = stripComments(read('landing/styles.css'))
+const mainJs = read('landing/main.js')
+const devJs = read('landing/dev/dev.js')
+const cepMain = read('src/cep/main.js')
+const mockup = read('src/cep/mockup.js')
+
+console.log('\n[landing-demo-single-source]')
+
+/* ① 构建：一条命令产出两份产物 */
+const buildDemo = pkg.scripts['landing:build-demo'] || ''
+ok('landing:build-demo 同时构建桌面与 CEP 两份',
+  /landing-demo/.test(buildDemo) && /--cep/.test(buildDemo) && (buildDemo.match(/landing-demo/g) || []).length >= 2,
+  buildDemo)
+ok('保留单端构建入口（桌面 / CEP 可单独跑）',
+  !!pkg.scripts['landing:build-demo:desktop'] && !!pkg.scripts['landing:build-demo:cep'])
+ok('ui-service 支持 --cep 并转为 BUILD_TARGET',
+  /args\.cep/.test(uiService) && /BUILD_TARGET\s*=\s*'cep'/.test(uiService))
+ok('ui-service 不把 --cep 透传给 vue-cli',
+  /rawArgs/.test(uiService) && /filter\(/.test(uiService))
+
+/* ② 产物目录与模板 */
+ok('CEP demo 输出到 landing/demo-cep',
+  /landing\/demo-cep/.test(vueConfig) && /outputDir/.test(vueConfig))
+ok('CEP demo 用独立模板（无 /lib 桥外链）',
+  /index\.demo\.html/.test(vueConfig) &&
+  !/['"]\/lib\//.test(demoHtml) &&
+  /['"]\/lib\//.test(cepIndex))
+ok('生产 CEP 仍输出 targets/cep/ui 且文件名稳定',
+  /targets\/cep\/ui/.test(vueConfig) && /filenameHashing\s*=\s*false/.test(vueConfig))
+ok('落地页 demo 目录不入库', /\/landing\/demo-cep\//.test(read('.gitignore')))
+
+/* ③ 首页 04 只剩 iframe */
+const aeSection = index.slice(index.indexOf('04 · AFTER EFFECTS'), index.indexOf('05 · WEB UI'))
+ok('04 区块用 demo-cep iframe',
+  /<iframe/.test(aeSection) && /data-src="demo-cep\/index\.html\?mock=1&embed=landing"/.test(aeSection))
+ok('04 区块不再有手写面板结构',
+  !/cep-item/.test(aeSection) && !/cep-rail/.test(aeSection) && !/cep-tree/.test(aeSection))
+ok('hero 仍指向桌面 demo',
+  /frame\.src = "demo\/index\.html\?lang="/.test(mainJs))
+
+/* ④ 样式 / 脚本里不再有复刻残留 */
+ok('styles.css 不再有 .cep-* 选择器', !/\.cep-/.test(css))
+ok('main.js 不再驱动手写面板', !/setupAeStage/.test(mainJs) && !/cep-item/.test(mainJs))
+ok('main.js 负责 iframe 装载与外观同步',
+  /setupAePanelFrame/.test(mainJs) && /isparta-demo-cep-ready/.test(mainJs) &&
+  /isparta-demo-appearance/.test(mainJs))
+ok('04 面板有懒加载（进入视口才挂）',
+  /IntersectionObserver/.test(mainJs) && /rootMargin/.test(mainJs))
+
+/* ⑤ dev 弹窗两端都走静态产物 */
+ok('dev 弹窗 CEP tab 指向 ../demo-cep 静态产物（带 mock=1）',
+  /\.\.\/demo-cep\/index\.html/.test(devJs) && /mock:\s*'1'/.test(devJs))
+ok('dev 弹窗不再依赖 8082 dev server',
+  !/:8082/.test(devJs) && !/:8082/.test(read('landing/dev/index.html')))
+
+/* ⑤b 先引导、后双 tab：首发带 guide=1，收到回信号才解除引导态 */
+const devCss = read('landing/dev/dev.css')
+ok('弹窗首屏带 guide=1（先走引导，不直接进面板）',
+  /guide:\s*'1'/.test(devJs) && /\.\.\/demo\/index\.html/.test(devJs))
+ok('引导期间隐藏并禁用双 tab', /is-guiding/.test(devCss) && /\.dev-modal\.is-guiding \.dev-modal__tabs/.test(devCss) &&
+  /t\.disabled = on/.test(devJs))
+ok('收到 isparta-demo-guide-done 才露出面板', /isparta-demo-guide-done/.test(devJs) && /setGuiding\(false\)/.test(devJs))
+ok('CEP 端不带 guide（引导只演一遍）', !/demo-cep\/index\.html'[^)]*guide/.test(devJs))
+// 负向对照：把 guide 参数从首发 URL 里抹掉，上面「先引导」断言必须变红
+const noGuideJs = devJs.replace(/guide:\s*'1'/g, "guide: '0'")
+ok('负向对照⑤：抹掉首发 guide 后无法通过「先引导」断言',
+  /guide:\s*'1'/.test(devJs) && !/guide:\s*'1'/.test(noGuideJs))
+
+/* ⑥ 应用侧配合 */
+ok('CEP 入口在 demo 构建里回报就绪并接受外观消息',
+  /isparta-demo-cep-ready/.test(cepMain) && /isparta-demo-appearance/.test(cepMain) &&
+  /VUE_APP_LANDING_DEMO/.test(cepMain))
+ok('mockup 门控允许落地页 demo 构建（仍要求 ?mock=1）',
+  /VUE_APP_LANDING_DEMO === '1'/.test(mockup) && /mock\|mockup\)=1/.test(mockup))
+ok('mockup 的控制台提示不污染生产 demo',
+  /NODE_ENV === 'development'[\s\S]{0,120}console\.info/.test(mockup))
+
+/* ---------- 负向对照：拿 HEAD 里的旧实现喂同一批断言，必须判红 ---------- */
+function head (file) {
+  try {
+    return require('child_process')
+      .execSync('git show HEAD:' + file, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+  } catch (e) {
+    return ''
+  }
+}
+
+const oldIndex = head('landing/index.html')
+const oldCss = head('landing/styles.css')
+const oldDevJs = head('landing/dev/dev.js')
+const oldMockup = head('src/cep/mockup.js')
+console.log('  · 负向对照基线: ' + JSON.stringify({
+  index: oldIndex.length, css: oldCss.length, devJs: oldDevJs.length, mockup: oldMockup.length
+}))
+
+ok('负向对照①：HEAD 的手写面板标记会被「无复刻残留」判红',
+  /cep-item/.test(oldIndex) && !/cep-item/.test(index))
+ok('负向对照②：HEAD 的 dev 硬编码 8082 会被「不依赖 dev server」判红',
+  /:8082/.test(oldDevJs) && !/:8082/.test(devJs))
+ok('负向对照③：HEAD 的 .cep-* 样式块会被「无复刻样式」判红',
+  /\.cep-/.test(oldCss) && !/\.cep-/.test(css))
+ok('负向对照④：HEAD 的 mock 门控会被「允许 demo 构建」判红',
+  /VUE_APP_LANDING_DEMO/.test(oldMockup) === false && /VUE_APP_LANDING_DEMO/.test(mockup))
+
+console.log('\n结果：' + passed + ' passed / ' + failed + ' failed')
+if (failed) process.exitCode = 1

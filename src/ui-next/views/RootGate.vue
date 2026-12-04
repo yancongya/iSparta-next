@@ -44,6 +44,11 @@ import hostAdapter from '../../util/host-env'
 export default {
   name: 'RootGate',
   components: { Home, Onboarding, OnboardingWhatsNew },
+  data () {
+    // guiding：本次是「demo 外壳托管的引导」。引导一结束就给父页面回信号，
+    // 由外壳决定何时露出双 tab 面板（见 landing/dev/dev.js）。
+    return { guiding: false }
+  },
   computed: {
     isStandalone () { return hostAdapter.kind === 'electron' },
     // state 是 Vue.observable 单例，引导内部的 close/finish 会直接驱动这里
@@ -51,15 +56,34 @@ export default {
     // CEP 升级复播：用轻量「更新说明」单屏替代完整 7 步引导
     showWhatsNew () { return !this.isStandalone && state.open && state.mode === 'upgrade' }
   },
+  watch: {
+    /* 引导关闭（开始使用 / 跳过 / 关闭）→ 通知父级外壳。只有 guiding 态才发，
+       保证首页 hero、04 区块那些常驻 iframe 不会误触发外壳逻辑。 */
+    overlay (open) {
+      if (open || !this.guiding) { return }
+      this.guiding = false
+      if (typeof window === 'undefined' || !window.parent || window.parent === window) { return }
+      try { window.parent.postMessage('isparta-demo-guide-done', '*') } catch (e) { /* 跨域受限时外壳有自己的兜底 */ }
+    }
+  },
   created () {
     // 挂载前判定：main.js 已完成 ThemeManager.init() / syncLocaleFromStorage()，
     // 此刻 storage 路径已绑定，读得到真实标记。
     // 落地页嵌入的开发 mockup 直接展示工作台；真实 CEP 与普通预览仍走首启引导。
+    const search = (typeof window !== 'undefined' && window.location.search) || ''
+    const isLandingDemo = process.env.VUE_APP_LANDING_DEMO === '1'
     const landingEmbed = process.env.NODE_ENV === 'development' &&
-      typeof window !== 'undefined' &&
-      /[?&]mock=1(?:&|$)/.test(window.location.search) &&
-      /[?&]embed=landing(?:&|$)/.test(window.location.search)
-    if (process.env.VUE_APP_LANDING_DEMO !== '1' && !landingEmbed && shouldAutoOpen()) { openOnboarding() }
+      /[?&]mock=1(?:&|$)/.test(search) &&
+      /[?&]embed=landing(?:&|$)/.test(search)
+    /* 交互式 Demo 弹窗（/dev/ 页）：先走引导，点「开始使用 / 跳过」后才露出双 tab 面板。
+       用 guide=1 显式开启 —— 首页 hero 与 04 区块的常驻面板不带该参数，观感保持不变。
+       这里故意不看 shouldAutoOpen()：demo 每次打开都要完整演示一遍流程。 */
+    if (isLandingDemo && /[?&]guide=1(?:&|$)/.test(search)) {
+      this.guiding = true
+      openOnboarding()
+    } else if (!isLandingDemo && !landingEmbed && shouldAutoOpen()) {
+      openOnboarding()
+    }
     if (this.isStandalone) {
       try {
         const api = typeof window !== 'undefined' && window.ispartaAPI
