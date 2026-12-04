@@ -12,6 +12,7 @@
 | AE CEP 开发（**默认 HMR**） | `node scripts/dev/cep-mode.js dev`（独立 `.dev` 位→8082，**源码 manifest 永不改写**）；刷新=**关面板再开（无 Ctrl+R）**。收工 `... restore`。出包才 `build:cep`。旧 `dev:cep` 已转发到此，勿直接改源码 manifest |
 | CEP 铁律 | MainPath **禁 http://**；**真机 / 生产禁 mock**（dev 浏览器预览可显式 `?mock=1`，见下）；桥 `/lib/`|`../lib/`；外链 `cep.util.openURLInDefaultBrowser` |
 | CEP 载荷/扩展 zip | `npm run prepare:cep`（`build/cep-payload/`，含 `install/` 安装辅助）；`npm run pack:cep:win` / `pack:cep:mac`（`dist/*-cep-*-{win,mac}-x64.zip`，**安装辅助按平台取子集**，见下） |
+| **全量守卫** | `npm test`（全量 L1，纯 Node、几十秒；`--list` 看支数）；过滤 `npm test -- landing`；单支 `node scripts\<名字>.l1.js`。详见 §1.2 |
 | 更新逻辑测试 | `node scripts\updateCheck.l1.js`；fixture：`scripts\fixture-github.js` |
 | APNG 质量链路测试 | `node scripts\apng-quality-chain.l1.js`；验证 apngquant 量化产物接回 apngopt（否则 quality 设值无效） |
 | 序列导入分组测试 | `node scripts\import-sequence-a02.l1.js`；走真实 `readerFiles` 全链路验证 9 种文件名形态分组（含双重扩展名 `ah16_06.pcx.png`、不从 01 起始、多前缀拆分；自造+自清 fixture） |
@@ -27,14 +28,15 @@
 
 ### 1.1 统一入口脚本（`scripts/dev/`）——**先查这里，不要现敲命令**
 
-预览 / 构建 / 体检三类高频流程都收敛成三个 JS 入口，各配一个双击友好的 `.cmd` 包装。
+预览 / 构建 / 测试 / 体检四类高频流程都收敛成四个 JS 入口，各自配一个双击友好的 `.cmd` 包装（`test.js` 的快捷方式是 `npm test` 与 `run-test.cmd`）。
 它们固化的是**踩过的坑**（删除守卫豁免、CEP 产物漂移、端口顺延抢答），绕过它们直接手敲原命令会重新踩一遍。
 
 | 入口 | 子命令 / 目标 | 用途 |
 |------|---------------|------|
 | `scripts\dev\preview.js`<br>`scripts\dev\run-preview.cmd` | `guide` :8090 · `landing` :8080 · `web` :8081 · `desktop` :8081 · `cep` :8082 | 起服务 → **按页面独有标记确认「应答方确实是我们」** → 打开默认浏览器。`--port N` 指定端口，`--no-open` 只起服务，`--mock`（仅 `cep`）自动附加 `?mock=1` 打开 CEP mockup |
 | `scripts\dev\build.js`<br>`scripts\dev\run-build-win.cmd`<br>`scripts\dev\run-build-cep.cmd` | `win` · `cep` · `mac-pkg`；`--backup` · `--dry`(`-n`) | 构建入口。mac-pkg 从已构建 `.app` 生成系统级安装包。 |
-| `scripts\dev\check.js`<br>`scripts\dev\run-check.cmd` | `lint` · `pack` · `version` · `ports` · `cep` · `all` | 体检：lint / `doctor:pack` 出包自检 / 版本一致性 / 8080–8099 端口占用与**归属识别**（附可复制 `taskkill`）/ CEP 兼容静态守卫（§8.6） |
+| `scripts\dev\test.js`<br>`scripts\dev\run-test.cmd`<br>（`npm test`） | 过滤词… · `-v/--verbose` · `--bail` · `--list` · `--timeout <ms>` | 全量 L1 守卫聚合：自动发现 `scripts/*.l1.js`，逐支独立进程跑、按退出码判定、汇总 passed/failed。`--list` 看清单，`npm test -- onboarding` 只跑相关。 |
+| `scripts\dev\check.js`<br>`scripts\dev\run-check.cmd` | `lint` · `test` · `pack` · `version` · `ports` · `cep` · `all` | 体检：lint / 全量守卫 / `doctor:pack` 出包自检 / 版本一致性 / 8080–8099 端口占用与**归属识别**（附可复制 `taskkill`）/ CEP 兼容静态守卫（§8.6） |
 
 ```powershell
 node scripts\dev\preview.js guide            # 引导页原型台
@@ -42,10 +44,20 @@ node scripts\dev\preview.js cep --mock        # CEP 浏览器 mockup：:8082/?mo
 node scripts\dev\build.js win                # 本机打 Windows 安装包
 node scripts\dev\build.js cep                # 仅需要本地 CEP 产物时重建
 node scripts/dev/build.js mac-pkg             # macOS 从已构建 .app 打 pkg
-node scripts\dev\check.js all                # lint + pack + version + cep + ports
+npm test                                     # 全量 L1 守卫（--list 看清单）
+npm test -- landing onboarding               # 只跑名字含 landing / onboarding 的
+node scripts\dev\check.js all                # lint + test + pack + version + cep + ports
 ```
 
 预览入口内部调用的就是仓库原有的服务脚本（`landing` → `npm run landing:serve`、`web` → `npm run serve`、`cep` → `npm run serve:cep`、`guide` → `npm run preview:guide`（:8090 原型台）、`desktop` → `npm run dev`）—— 单独调试服务本身时仍可直接跑它们，日常预览走 `preview.js` 以便拿到标记校验与真实端口提示。
+
+**按「副作用」分级挑命令**（拿不准就当写操作，先 `--dry` / 先 `clean:build` 预览）：
+
+| 级别 | 命令 | 说明 |
+|---|---|---|
+| 只读 | `npm test` · `npm run lint` · `check.js lint/test/pack/version/ports/cep` · `doctor:*` · `audit:size` · `verify-cep-install.cjs` | 不写仓库文件（`ports` 只探测监听） |
+| 写产物（可重建） | `preview.js *`（起服务）· `build.js cep` · `landing:build-demo`（写 `landing/demo` / `demo-cep`，均 gitignore）· `sync:shots`（覆盖 `landing/assets/shots`）· `bake-landing` | 产物不入库；UI 改动后必须重跑 `landing:build-demo` |
+| 清目录 / 覆盖 | `clean:build:apply` · `prepare:cep`（重建 `build/cep-payload`）· `pack:cep*`（覆盖 `dist/*.zip`）· `build.js win` / `build:windows`（清空重建 `targets/cep/ui`）· `pack:mac:pkg` | 先 `--backup` 或先预览；带安全删除守卫的环境需 `CODEBUDDY_SAFE_DELETE_ENABLED=0`（`build.js` 自动注入） |
 
 **浏览器 mockup 对照**（都是 dev-only，进不了生产包；改 UI 前先选对入口）：
 
@@ -54,10 +66,14 @@ node scripts\dev\check.js all                # lint + pack + version + cep + por
 | 桌面 Web `web` :8081 | `node scripts/dev/preview.js web` | 无：`src/util/mock-bridge.js` 检测到 `!window.ispartaAPI` 自动注入 | 内存 fs / storage 假桥 + 5 条种子任务 |
 | CEP Web `cep` :8082 | `node scripts/dev/preview.js cep --mock` | 必须显式 `?mock=1`（`--mock` 只负责把参数附加到打开与打印的地址） | `src/cep/mockup.js` → 6 条示例合成 + 工程树假应答；`mock-bridge.js` → 空任务列表与假桥 |
 
-- CEP 铁律「禁 mock」针对**真机 / 生产**：`?mock=1` 只在 `NODE_ENV=development` 的 `serve:cep` 下生效；真实 AE 面板加载 `targets/cep/ui/index.html`（生产构建），不带参数也不启用。
+- CEP 铁律「禁 mock」针对**真机 / 生产**：`?mock=1` 只在 `NODE_ENV=development` 的 `serve:cep`、或 `VUE_APP_LANDING_DEMO=1` 的落地页 demo 构建下生效（两者都仍要求显式带参数）；真实 AE 面板加载 `targets/cep/ui/index.html`（生产构建），不带参数也不启用。
 - `src/cep/main.js` 首位 `import './mockup'` 必须保留：`ensure-bridge` 与 store 在模块顶层读桥，顺序错了假数据接不上。
 - 控制台 `__ispartaMockReset()` 清空 mock 数据；`__ispartaMockComplete(n)` 把前 n 条示例任务标成完成态（产物已由种子写入 mock fs），用于验收完成态卡片、产物大小与格式角标；预览内的复制经 `__ispartaMockClipboard` 模拟成功，不会真的写系统剪贴板；`?mock=1` 页面可顺带验合成树名字列的 APNG / GIF / WEBP 三格式图标与长名省略。
 - 桌面 Web 的 mock 桥、CEP mockup 都只能验 UI 交互，**不能替代**合成读取 / 渲染 / 安装 / 更新的宿主验收（见 `docs/ACCEPTANCE-RUNBOOK.md`）。
+
+**落地页上的 mockup = 同一份源码的静态构建，不要手写复刻**：`npm run landing:build-demo` 一次产出两份产物（`landing/demo` 桌面 / `landing/demo-cep` CEP，均 gitignore，CI 部署前重建；单端可用 `landing:build-demo:desktop` / `:cep`）。首页 hero 与 04「AFTER EFFECTS」区块、`/dev/` 的交互 Demo 弹窗全部 iframe 引用这两份产物，UI 只维护 `src/` 一份。改动任何界面后**必须重跑该构建**，否则 8080 上仍是旧 UI（公网由 CI 重建，不受影响）。守卫 `node scripts/landing-demo-single-source.l1.js`：断言 04 只剩 iframe、`landing/styles.css` 无手写面板样式、`/dev/` 不再依赖 8082，并用 HEAD 旧实现做负向对照。
+
+**`/dev/` 的 Demo 弹窗是「先引导、后双 tab」**：打开时 desktop iframe 首发带 `&guide=1`，`RootGate` 借此强制走一遍引导（不看完成标记，每次演示都完整演一遍）；`landing/dev/dev.css` 的 `.is-guiding` 隐藏并禁用 Desktop / AE CEP 两个 tab，引导结束（开始使用走完 / 跳过 / 关闭）由 `isparta-demo-guide-done` 回信号才露出面板。CEP 端不带 `guide`，切过去直接看面板。首页 hero 与 04 区块同样不带该参数，仍直接展示 —— **改这条链路时别让 hero 也弹引导**。
 
 **README / 落地页截图更新（复用现有脚本）**：先运行 `npm run dev:all`，确认 Web 和 CEP 分别在固定端口 8081、8082；若 Web/CEP 模式清理过 Electron 运行时，先运行 `node scripts/dev/mode.js desktop install` 恢复。运行 `node scripts/sync-screenshots.js --capture` 重拍全部七张亮色软件界面；`--capture=desktop` / `--capture=cep` 只重拍一端。截图场景和比例由脚本内 `SHOTS` 固定，图源写入 `docs/screenshots/`，脚本自动替换 `landing/assets/shots/` 副本。提交两处图片前运行 `node scripts/sync-screenshots.js --check`，确认无漂移。截图使用浏览器 mockup 示例数据，不代表 Electron / AE 实机验收；展示外壳 `landing/mockup.html` 仅用于本地预览，不进入这组截图。**不要另写截图脚本或手工复制两份图。**
 
@@ -68,7 +84,7 @@ node scripts\dev\check.js all                # lint + pack + version + cep + por
 
 **两条刻意的设计**（改脚本时别退回旧写法）：① `preview.js` 的就绪判定以**子进程自己打印的地址**为准 —— vue-cli 端口被占会自动顺延，盲目扫端口会把邻近残留实例当成本次成果；② 只有能证明是自己的实例（页面标记命中）才复用，否则一律自己起。
 
-**`scripts/dev/` 里当前跟踪的 `.cmd` 包装**（双击友好）：`run-all-dev` · `run-dev-cep` · `run-landing` · `run-preview` · `run-build-win` · `run-build-cep` · `run-check`。依赖安装直接使用 `npm install`；不要依赖仓库里未跟踪的本地包装脚本。
+**`scripts/dev/` 里当前跟踪的 `.cmd` 包装**（双击友好）：`run-all-dev` · `run-dev-cep` · `run-landing` · `run-preview` · `run-build-win` · `run-build-cep` · `run-test` · `run-check`。依赖安装直接使用 `npm install`；不要依赖仓库里未跟踪的本地包装脚本。
 
 环境：Node 经 `MIMO_NODE` / `MIMO_NPM` 时用 `& $env:MIMO_NODE $env:MIMO_NPM run <script>`。Windows 上不要用 Unix 登录 shell。
 
@@ -81,6 +97,53 @@ node scripts\dev\check.js all                # lint + pack + version + cep + por
 - 应用：`public/icons/icon.png|ico|icns` + 多尺寸 png
 - Web：`public/favicon.ico`、`public/favicon.svg`、`public/index.html` 引用
 - 落地页：`landing/assets/icon.png`（`landing/index.html` 的 `rel=icon`）
+
+### 1.2 测试与守卫——`npm test`
+
+三层验证，**上一层绿不代表下一层绿**：
+
+| 层 | 怎么跑 | 覆盖 | 典型耗时 |
+|---|---|---|---|
+| ① L1 守卫 | `npm test`（`node scripts/dev/test.js`） | 纯 Node：源码契约、沙箱行为、三语 key、打包脚本逻辑；不启浏览器、不起 Electron | 全量约 15–20s |
+| ② 浏览器 mockup | `node scripts/dev/preview.js web` / `... cep --mock` | 真实 DOM/样式/交互（`:8081` 无参即 mock；`:8082` 必须 `?mock=1`） | 按需 |
+| ③ 真机 | `scripts/dev/verify-*.cjs|mjs`（见下表） | Electron preload / 窗口 / 端口 / AE CEP 安装态等 mock 与 L1 都测不到的部分 | 单条 10–60s |
+
+- **CI 门禁**：`.github/workflows/checks.yml` 在 push master / PR 跑 `lint` + `npm test` + `check.js cep`；`build.yml` 与 `release.yml` 的 cep-payload 作业也会先跑 `npm test` —— 守卫红了不产 Artifact、不发版。
+- **改了共享源（component / tip / locales / processor）后**：`npm test` + `check.js cep` 是底线，交互/样式类改动再补一次浏览器 mockup（§8.6）。
+
+**新增一支守卫的约定**（不遵守会让聚合入口说谎）
+
+1. 文件放 `scripts/<域>-<点>.l1.js`；独立进程，`node scripts/xxx.l1.js` 单跑必须能过/能红。
+2. **退出码 0 = 通过**，非 0 = 失败。末尾打一行汇总，runner 识别这些格式：`N passed / M failed`、`N/M checks passed`、`N checks passed`、`通过 N / 失败 M`；什么都没有也能跑，只是汇总表里没有条数。
+3. 负向对照在**内存里改**：把当前源码字符串改回旧写法，再喂同一输入，确认 bug 版真的变红。**不要用 `git show HEAD:`** —— 修复一旦入库，HEAD 就是修复版，对照恒失效（2026-12-04 因此一次性红了 3 条，`release-bilingual.l1.js` 已改写成内存变异）。
+4. 断言要盯**行为**，不要盯某次实现的形状（`import { a } from` 多导出一个就炸）。只为形状服务的正则等于给自己埋过期红。
+5. 平台相关的守卫必须显式自跳过并打印 `SKIP：原因`（范例 `toolchain-integrity.l1.js` 只在 Windows 分支有意义），不能伪装成通过。
+
+**域归属清单（`npm test --list` 可核对支数）**
+
+| 域 | 守卫 |
+|---|---|
+| 输出 / 转换（17） | `apng-quality-chain` · `comp-output-name` · `comp-tree-columns` · `compare-cycle` · `compare-dialog` · `compression-toggle` · `cross-item-conflict` · `estimate-badge` · `import-format-guard` · `import-sequence-a02` · `mock-convert` · `overwrite-choice` · `palette-compress` · `preserve-bitdepth` · `reset-output-name` · `sizeGate` · `transparent-preview` |
+| 提示 / 交互（4） | `detail-tip-blocks` · `estimate-tip-blocks` · `notice` · `ime-input` |
+| 设置 / 界面（7） | `gs-settings-ui` · `global-frame-rate` · `global-settings-write` · `preview-dev-panel` · `preview-glow-all` · `projectList-menu` · `whatsnew-layout` |
+| 引导（3） | `onboarding-alpha-welcome` · `onboarding-cep-fit` · `onboarding-host-gate` |
+| 宿主 / 桥 / 调试 / 工具链（6） | `bridge-path-surface` · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `toolchain-integrity` |
+| 落地页（2） | `landing-demo-single-source` · `landing-hero` |
+| 发版 / 更新（4） | `release-bilingual` · `release-notes` · `release-notes-scope` · `updateCheck` |
+| 测试基建（1） | `l1-suite`（入口 / CI / 文档覆盖 / 命名自检） |
+
+**真机脚本（不进 `npm test`：要端口 / GUI / 真实安装态）**
+
+| 脚本 | 前置 | 验什么 |
+|---|---|---|
+| `verify-bridge-path.cjs` | 无服务 | 真 preload bridge 的 path 方法面 + `basenameNoExt` |
+| `verify-onboarding-preload.js` | 被 `verify-onboarding-window.mjs` 引用 | 验收专用 preload（storage 与 dev 同一文件） |
+| `verify-onboarding-window.mjs` | 先起 `npm run serve`（:8081） | 清标记 → `onboarding:open` → 独立窗 1120×780 → 关窗恢复主窗（issue #4 门槛，须 9/9） |
+| `verify-debug-log-server.cjs` | 无服务（用 48774 避让） | 真 `http` 服务：只绑回环 / GET /logs / 拒 Origin / 限流 |
+| `verify-transparent-preview.cjs` | 先起 `npm run preview:guide`（:8090） | 透明 alpha 欢迎页真机渲染 |
+| `verify-cep-install.cjs` | 本机装过 CEP（只读） | 扩展版本来源 / 作用域 / 回执，四种更新情况一把尺子 |
+
+Windows 下统一用：`unset ELECTRON_RUN_AS_NODE && IS_TEST=1 npx electron scripts/dev/verify-xxx.cjs`（WorkBuddy 环境自带 `ELECTRON_RUN_AS_NODE=1`，不 unset 会被当成纯 Node 跑）。
 
 ### 本地开发模式（默认 Web UI）
 
@@ -400,7 +463,9 @@ CEP 的 6 条合成任务虽共用同一 `tip.js`，却无法确认 CEP 下合�
 
 ### 测试可信度与防假通过（强制）
 
-- **防回归守卫必须做负向对照**：只跑修复版看全绿不算数。须从 `git show HEAD:<file>` 取修复前真代码，与修复版在同一 vm 沙箱喂**完全相同**的输入，确认 bug 版真的变红（修复版保住 / bug 版被抹）。断言区分不出前后，全绿无意义。范式见 `scripts/global-frame-rate.l1.js`。
+- **防回归守卫必须做负向对照**：只跑修复版看全绿不算数。把**当前源码在内存里改回旧写法**（字符串改回/切掉某段校验），与修复版在同一 vm 沙箱喂**完全相同**的输入，确认 bug 版真的变红（修复版保住 / bug 版被抹）。断言区分不出前后，全绿无意义。
+- **`git show HEAD:<file>` 只适合「修复还没提交」的那一刻**：修复一入库，HEAD 就是修复版，对照恒失真（2026-12-04 就是这么红了 3 条 + 另外 3 支断言过期）。长期守卫一律用内存变异；范式见 `scripts/global-frame-rate.l1.js`、`scripts/release-bilingual.l1.js`。
+- **守卫红了先分清「回归」还是「断言过期」**：用 `git worktree add .tmp/head-check HEAD` 拉一份未改动的 HEAD 跑同一支脚本（跑完 `git worktree remove --force` + `git worktree prune`）。HEAD 也红 = 既有问题，别当本次回归去改业务代码。
 - **端到端「改值→重启→值保持」必须配毒药对照组**：先往 storage 注入必然被处理的坏值（旧配置 + 一次性标记 false），刷新确认它被迁移成默认值且标记打上——证明目标逻辑真的执行，排除「值恰好没被碰」的假象；再注入用户自定义值连刷两次确认保持。只测后者不足以证明迁移跑过。
 - **毒药 / 对照输入的字段要补全**：只写要改的字段会把同对象其他字段抹成 undefined，导致 `=== 'iSpt'` 这类判断不命中、产生假 FAIL（曾踩：只写 frameRate 漏掉 outputSuffix）。构造前先复制完整默认结构。
 - **web mockup 持久化路径坑**：mock storage 在 `/isparta-mock-home/.isparta-next/localstorage-dev.json`（不是 `/isparta-mock-tmp/iSparta/`，后者是另一份）；读错文件会把成功保存误判为失败。刷新页面 ≈ 重新执行 store 启动迁移，可模拟重启验持久化。

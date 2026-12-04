@@ -2,8 +2,11 @@
 
 > 目标：在本机验证「完整工作台共用 + AE 合成注入 + 同一转换核 + 双端一起更」。  
 > 环境假设：Windows 10/11、已装 After Effects、仓库在 `F:\iSparta`。  
-> **本机命令优先走统一入口**（`scripts/dev/preview.js` / `build.js` / `check.js`，见 `AGENTS.md` §1.1）——
+> **本机命令优先走统一入口**（`scripts/dev/preview.js` / `build.js` / `test.js` / `check.js`，见 `AGENTS.md` §1.1）——
 > 它们内置了删除守卫豁免与产物定位，比裸跑 `npm run build:*` 少踩坑。
+>
+> **动手前先 `npm test`**：全量 L1 守卫（纯 Node，约 20s）覆盖源码契约与打包脚本逻辑；
+> 它红了就没有必要进真机 —— 本手册只负责 L1 测不到的部分（宿主 / 安装 / 真实渲染）。
 >
 > **章节索引**：0 准备 · A 开发态 CEP · B 桌面回归 · C 一体安装（C7–C10 装后自检）· D 双端一起更（D4–D6 装完是否生效）· **I CEP 版本测试矩阵收口（四情况统一判据 + `verify-cep-install.cjs`，2026-11-30）** · F 防覆盖/后缀/长提示（真机手动）· G 桌面改动→CEP 兼容回归（改桌面 UI/交互必做）· H 本轮改动快验（简化版）· E 记录。
 
@@ -235,7 +238,7 @@ Get-FileHash C:\isparta-verify\cool.png -Algorithm SHA256
 |---|------|------|
 | G0.1 | `node scripts\dev\check.js cep`（或 `check.js all` 的一部分） | 全绿：共享源未分叉、宿主门控在、三语 key 齐、tip 归属域标记完整 |
 | G0.2 | `npm run lint` | DONE |
-| G0.3 | 本次相关 L1：`for f in scripts\*.l1.js; do node $f || exit 1; done` | 全过（14 个） |
+| G0.3 | 全量 L1：`npm test`（过滤：`npm test -- onboarding`） | 全绿；红了先按 `AGENTS.md` §9「守卫红了先分清回归还是断言过期」处理，**不要**靠放宽断言消红 |
 
 ### G1. 影响面判定（动手改之前先想清楚）
 

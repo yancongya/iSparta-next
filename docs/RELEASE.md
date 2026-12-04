@@ -28,6 +28,7 @@ https://github.com/yancongya/iSparta-next/releases
 - 在 `master`，工作区干净（无未提交改动）
 - 要发的代码已合入并推送
 - 建议 commit 使用 Conventional 前缀（`feat:` / `fix:` / `docs:`），便于自动汇总
+- 本地先 `npm test`（全量 L1 守卫）。`build.yml` / `release.yml` 的 cep-payload 作业也会跑它，守卫红了根本不会出包
 
 ```powershell
 cd <your-local-repo>
@@ -44,7 +45,25 @@ git commit -m "feat|fix|chore: 简述"
 git push origin master
 ```
 
-只触发日常 CI 构建校验（Artifact），不升版本、不发 Release。
+只触发日常 CI 构建校验（Artifact），不升版本、不发 Release。PR / push 还会跑 `checks.yml`（lint + `npm test` + CEP 兼容守卫）。
+
+## 1.1 本地构建 / 打包（不发版、不发布）
+
+想在本机拿到产物验收，**不要手工敲 `vue-cli-service`**，走 `scripts/dev/build.js` 与 npm 脚本，它们带删除守卫豁免、产物定位与 sha256 报告：
+
+| 目的 | 命令 | 产物 / 位置 |
+|---|---|---|
+| 只重建 CEP UI | `node scripts/dev/build.js cep` | `targets/cep/ui/`（该目录是 tracked，产物由 CI 重建；本地改完要 `git restore --source=HEAD -- targets/cep/ui/`，不要手工提交） |
+| CEP 扩展安装包 | `npm run prepare:cep` → `npm run pack:cep:win` / `pack:cep:mac` | `build/cep-payload/`（含 `install/` 辅助）→ `dist/*-cep-*-x64.zip` |
+| Windows 安装包 | `node scripts/dev/build.js win`（`--backup` 备份受控文件、`--dry` 只打印） | `dist/*.exe`；脚本末尾打印绝对路径 / 体积 / 时间 / sha256 |
+| macOS 安装包 | 先在 mac 上产出 `.app`，再 `node scripts/dev/build.js mac-pkg` | `release/*.pkg` |
+| 出包前自检 | `npm run doctor:pack` · `npm run doctor:version` | 图标 / 向导图 / 编码器 / CEP payload / 版本一致性 |
+| 体积体检 | `npm run audit:size` | 各 chunk 体积报表 |
+
+- **本地产物不算发版**：不要手工上传到 Release；正式产物一律由 `release.yml` 从源码重建。
+- **构建完动手清理**：先 `npm run clean:build` 预览，再 `npm run clean:build:apply`；禁止整目录删 `build/`（里面有安装器源码）。
+- **`doctor:version` 可能报 CEP payload 版本旧**：`build/cep-payload/…/version.json` 是 gitignore 的本地旧产物，重跑 `npm run prepare:cep` 即消，不影响源码。
+- **带安全删除守卫的环境（WorkBuddy / CodeBuddy 沙箱）**：`prepare:cep`、`build:*` 会调用 `rmSync` 清理旧产物而被守卫拦下，需前缀 `CODEBUDDY_SAFE_DELETE_ENABLED=0`。`scripts/dev/build.js` 已自动注入该变量，裸跑 npm 脚本时才会碰到。
 
 ## 2. 正式发版（本地 CLI 触发云端打包）
 

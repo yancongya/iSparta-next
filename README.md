@@ -407,15 +407,16 @@ iSparta-next/
 | `npm run build` | 构建 mac + win + linux |
 | `npm run build:windows` | 仅构建 Windows |
 | `npm run lint` | ESLint / Vue 检查 |
+| `npm test` | 全量 L1 守卫（纯 Node，约 20s；`npm test -- landing` 只跑相关，`--list` 看清单） |
 | `node scripts/dev/preview.js <guide\|landing\|web\|desktop\|cep>` | 起预览服务并自动打开浏览器 |
 | `node scripts/dev/build.js win` | 本机打 Windows 安装包（自动豁免删除守卫；构建后给出 exe 路径 / 体积 / sha256） |
 | `node scripts/dev/build.js cep` | 只重建 AE / CEP 面板产物 `targets/cep/ui` |
 | `npm run doctor:version` | 版本一致性守卫：package.json / lock / release notes / CEP payload / mac 清单 |
-| `node scripts/dev/check.js lint\|pack\|version\|ports\|all` | 体检：lint / 出包自检 / 版本一致性 / 端口占用与归属识别 |
+| `node scripts/dev/check.js lint\|test\|pack\|version\|ports\|cep\|all` | 体检：lint / 全量守卫 / 出包自检 / 版本一致性 / 端口占用与归属识别 / CEP 兼容 |
 
 **浏览器 mockup（仅开发预览）**：桌面 Web（:8081）启动即由 `src/util/mock-bridge.js` 注入假桥与 5 条种子任务；CEP Web（:8082）需显式开关，用 `node scripts/dev/preview.js cep --mock`（等价访问 `http://127.0.0.1:8082/?mock=1`），由 `src/cep/mockup.js` 提供示例合成树 + 假任务，用于脱离 AE 调 UI。两者都只在 `NODE_ENV=development` 生效，真实桌面 / CEP 面板与生产构建不受影响；控制台 `__ispartaMockReset()` 可重置假数据。详见 [`AGENTS.md`](AGENTS.md)。
 
-`scripts/dev/` 下另有双击友好包装：`run-all-dev` / `run-dev-cep` / `run-landing` / `run-preview` / `run-build-win` / `run-build-cep` / `run-check`。开发约定与完整脚本索引见 [`AGENTS.md`](AGENTS.md)。
+`scripts/dev/` 下另有双击友好包装：`run-all-dev` / `run-dev-cep` / `run-landing` / `run-preview` / `run-build-win` / `run-build-cep` / `run-test` / `run-check`。开发约定与完整脚本索引见 [`AGENTS.md`](AGENTS.md)。
 
 ## 文档导航
 
@@ -433,11 +434,13 @@ iSparta-next/
 | [`docs/CEP-DEV-SWITCH.md`](docs/CEP-DEV-SWITCH.md) | 手册 | CEP 开发版/真实版切换（Windows，含加载判定规则） |
 | [`docs/PLAN-DUAL-TARGET.md`](docs/PLAN-DUAL-TARGET.md) | 现状 | 双端共享实现、宿主边界与当前状态 |
 | [`docs/maintenance/optimization-log.md`](docs/maintenance/optimization-log.md) | 记录 | 文档/目录梳理记录与验收边界 |
+| [`docs/maintenance/cep-panel-cpu-lag.md`](docs/maintenance/cep-panel-cpu-lag.md) | 方案 | CEP 面板持续占满一个 CPU 核的定位与修复待办（源码未改） |
 | [`targets/cep/README.md`](targets/cep/README.md) | 手册 | CEP 开发、构建与安全挂载 |
 | [`targets/cep/bin/README.md`](targets/cep/bin/README.md) | 手册 | CEP 编码器工具的准备与运行要求 |
 | [`AGENTS.md`](AGENTS.md) | 约定 | 开发 / commit / release 约定（人与 Agent 共用） |
 | [`docs/compose/ROADMAP-isparta-next.md`](docs/compose/ROADMAP-isparta-next.md) | 归档 | Electron 现代化历史摘要（不含当前待办） |
 | [`docs/PLAN-GUIDE-PAGES.md`](docs/PLAN-GUIDE-PAGES.md) | 归档 | 首启引导历史索引与复用经验，不含当前计划 |
+| [`docs/compose/spec/onboarding-alpha-welcome-port.md`](docs/compose/spec/onboarding-alpha-welcome-port.md) | 方案 | 异形 alpha 欢迎页从预览台移植到产品的分阶段方案（待拍板） |
 | [`docs/CEP-ALIGNMENT.md`](docs/CEP-ALIGNMENT.md) | 归档 | CEP 桌面共用方案历史索引，不作当前实现说明 |
 | [`docs/EXEC-WAVE2.md`](docs/EXEC-WAVE2.md) | 归档 | 双端 adapter 历史接口摘要，不作当前待办 |
 | [`docs/compose/spec/`](docs/compose/spec/) | 归档 | Electron、前端、交互与输出阈值的历史规格 |

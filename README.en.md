@@ -361,12 +361,13 @@ iSparta-next/
 | `node scripts/dev/preview.js <guide\|landing\|web\|desktop\|cep>` | Start a preview server and open the browser |
 | `node scripts/dev/build.js win` | Local Windows installer (delete-guard exemption injected; prints exe path / size / sha256) |
 | `node scripts/dev/build.js cep` | Rebuild the AE / CEP panel bundle `targets/cep/ui` only |
+| `npm test` | Full L1 guard suite (pure Node, ~20s; `npm test -- landing` filters, `--list` prints the inventory) |
 | `npm run doctor:version` | Version consistency gate: package.json / lock / release notes / CEP payload / mac manifest |
-| `node scripts/dev/check.js lint\|pack\|version\|ports\|all` | Health check: lint / packaging gate / version consistency / port occupancy & owner |
+| `node scripts/dev/check.js lint\|test\|pack\|version\|ports\|cep\|all` | Health check: lint / full guards / packaging gate / version consistency / ports / CEP compatibility |
 
 **Browser mockup (dev preview only)**: the Desktop Web target (:8081) auto-installs `src/util/mock-bridge.js` with 5 seeded tasks. The CEP Web target (:8082) is opt-in — run `node scripts/dev/preview.js cep --mock` (equivalent to `http://127.0.0.1:8082/?mock=1`); `src/cep/mockup.js` then supplies a sample composition tree plus seeded tasks so CEP UI can be tuned without After Effects. Both are gated on `NODE_ENV=development`; real desktop/CEP panels and production builds are untouched. Run `__ispartaMockReset()` in the console to reset mock data. See [`AGENTS.md`](AGENTS.md).
 
-Double-click friendly wrappers under `scripts/dev/`: `run-all-dev`, `run-dev-cep`, `run-landing`, `run-preview`, `run-build-win`, `run-build-cep`, and `run-check`. See [`AGENTS.md`](AGENTS.md) for development conventions and the full script index (Chinese).
+Double-click friendly wrappers under `scripts/dev/`: `run-all-dev`, `run-dev-cep`, `run-landing`, `run-preview`, `run-build-win`, `run-build-cep`, `run-test`, and `run-check`. See [`AGENTS.md`](AGENTS.md) for development conventions and the full script index (Chinese).
 
 ## Docs map
 
@@ -384,6 +385,7 @@ Double-click friendly wrappers under `scripts/dev/`: `run-all-dev`, `run-dev-cep
 | [`docs/CEP-DEV-SWITCH.md`](docs/CEP-DEV-SWITCH.md) | Guide | CEP dev/real version switching on Windows (incl. load-decision rules) |
 | [`docs/PLAN-DUAL-TARGET.md`](docs/PLAN-DUAL-TARGET.md) | Current | Shared desktop/CEP implementation, host boundaries, and status |
 | [`docs/maintenance/optimization-log.md`](docs/maintenance/optimization-log.md) | Log | Documentation/layout maintenance and verification boundaries |
+| [`docs/maintenance/cep-panel-cpu-lag.md`](docs/maintenance/cep-panel-cpu-lag.md) | Plan | CEP panel pinning one CPU core: findings and pending fix (no source change yet) |
 | [`targets/cep/README.md`](targets/cep/README.md) | Guide | CEP development, build, and safe local mounting |
 | [`targets/cep/bin/README.md`](targets/cep/bin/README.md) | Guide | CEP encoder tools and runtime requirements |
 | [`AGENTS.md`](AGENTS.md) | Convention | Dev / commit / release conventions (humans and agents) |
