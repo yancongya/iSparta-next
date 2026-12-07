@@ -6,14 +6,11 @@
  * 存储文件里的 `onboardingState`，所以主进程直接改那个 JSON 文件即可，
  * 两端读到的是同一份数据。
  *
- * 两个用途：
- *   1. resetOnboardingForReplay() —— 自动更新安装前清标记，升级后重播一遍引导。
- *   2. markOnboardingDone()       —— 用户用系统关闭按钮关掉引导窗（渲染层没机会
- *      走 finish()）时补写完成标记，否则下次启动又弹一遍。
+ * 用户用系统关闭按钮关掉引导窗时，由 markOnboardingDone() 补写完成标记。
  *
  * 存储位置必须与 `store/index.js` 完全一致，否则写了一个没人读的文件：
- *   开发态 → os.tmpdir()/iSparta/localstorage-dev.json
- *   生产态 → os.tmpdir()/iSparta/localstorage.json
+ *   开发态 → ~/.isparta-next/localstorage-dev.json
+ *   生产态 → ~/.isparta-next/localstorage.json
  */
 
 import fs from 'fs'
@@ -22,7 +19,7 @@ import path from 'path'
 import { APP_VERSION } from '../brand'
 
 /** 与 src/ui-next/onboarding/state.js 的 KEY 保持一致 */
-export const ONBOARDING_KEY = 'onboardingState'
+export const ONBOARDING_KEY = 'onboardingState-app'
 /** 与 src/ui-next/onboarding/state.js 的 VERSION 保持一致（改版后一起自增） */
 export const ONBOARDING_VERSION = 1
 
@@ -62,15 +59,6 @@ function writeOnboardingState (state) {
 }
 
 /**
- * 把引导标记重置为「未完成」，使新版本启动时重播一遍引导。
- * 任何失败都静默：写不进去最坏结果是这次不重播，不该因此拦住更新。
- * @returns {{ ok: boolean, reason?: string }}
- */
-export function resetOnboardingForReplay () {
-  return writeOnboardingState({ version: 0, done: false })
-}
-
-/**
  * 标记引导已完成（当前引导版本 + 当前应用版本），供主进程在「用户直接关掉引导窗」时补写。
  *
  * ⚠ appVersion 必须一起写：渲染层 isDone() 会拿它和当前应用版本比，
@@ -81,4 +69,4 @@ export function markOnboardingDone () {
   return writeOnboardingState({ version: ONBOARDING_VERSION, done: true, appVersion: APP_VERSION })
 }
 
-export default { ONBOARDING_KEY, ONBOARDING_VERSION, resetOnboardingForReplay, markOnboardingDone }
+export default { ONBOARDING_KEY, ONBOARDING_VERSION, markOnboardingDone }

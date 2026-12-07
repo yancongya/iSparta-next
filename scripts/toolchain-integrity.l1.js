@@ -73,6 +73,25 @@ function run () {
   ok('校验项 = 10', diag.checked === 10, diag.checked)
   ok('全部通过（不再误报缺失）', diag.ok === 10 && diag.failed === 0, { ok: diag.ok, failed: diag.failed })
 
+  const installedApp = path.join(ROOT, 'installed-fixture', 'resources', 'app')
+  const installedDir = path.join(installedApp, 'bin', 'win64')
+  const releaseTools = path.join(ROOT, 'public', 'bin', 'win64')
+  function onDisk (file) {
+    return file === installedDir ? releaseTools : file.replace(installedDir + path.sep, releaseTools + path.sep)
+  }
+  const installed = loadModule('src/util/processor/toolIntegrity.js', ['diagnoseToolchain'], {
+    fs: { existsSync: (file) => fs.existsSync(onDisk(file)), readFileSync: (file) => fs.readFileSync(onDisk(file)) },
+    path,
+    navigator: { platform: 'Win32', userAgent: 'Windows; Win64' },
+    getProcessBridge: () => ({ cwd: () => path.join(ROOT, 'unrelated-working-directory') }),
+    TOOL_MANIFEST: manifest.TOOL_MANIFEST,
+    TOOL_NAMES: manifest.TOOL_NAMES,
+    sha256: shaCtx.sha256,
+    appLog: noopLog
+  }).diagnoseToolchain(installedApp)
+  ok('装机副本在任意工作目录下命中桌面清单，10 项均真实校验',
+    installed.source === 'desktop' && installed.checked === 10 && installed.ok === 10, installed)
+
   // verifyTool 分类口径
   const win64Base = path.join(ROOT, 'public', 'bin', 'win64')
   const bases = { desktop: path.join(ROOT, 'public'), static: path.join(ROOT, 'static'), cep: path.join(ROOT, 'targets', 'cep', 'ui') }

@@ -48,11 +48,13 @@ function manifestFile (body, name) {
   return null
 }
 
-async function download (version, arch, onProgress) {
+async function download (version, arch, onProgress, options = {}) {
   if (!/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version)) throw new Error('invalid-version')
   if (!['x64', 'arm64'].includes(arch)) throw new Error('invalid-arch')
   const name = `isparta-next-${version}-mac-${arch}.pkg`
-  const base = 'https://github.com/yancongya/iSparta-next/releases/latest/download/'
+  const base = options.versioned
+    ? `https://github.com/yancongya/iSparta-next/releases/download/v${encodeURIComponent(version)}/`
+    : 'https://github.com/yancongya/iSparta-next/releases/latest/download/'
   const entry = manifestFile(await text(base + 'latest-mac-pkg.yml'), name)
   if (!entry || entry.version !== version) throw new Error('missing-checksum')
   const dir = path.join(os.tmpdir(), 'iSparta', 'update')
@@ -91,10 +93,11 @@ async function download (version, arch, onProgress) {
   }
 }
 
-function install (file) {
+function installPackage (file, choicesFile) {
   return new Promise((resolve, reject) => {
-    const quoted = `'${file.replace(/'/g, `'\\''`)}'`
-    const script = `do shell script ${JSON.stringify(`/usr/sbin/installer -pkg ${quoted} -target /`)} with administrator privileges`
+    const quote = (value) => `'${value.replace(/'/g, `'\\''`)}'`
+    const choicesOption = choicesFile ? ` -applyChoiceChangesXML ${quote(choicesFile)}` : ''
+    const script = `do shell script ${JSON.stringify(`/usr/sbin/installer -pkg ${quote(file)} -target /${choicesOption}`)} with administrator privileges`
     const child = spawn('/usr/bin/osascript', ['-e', script], { stdio: ['ignore', 'ignore', 'pipe'] })
     let stderr = ''
     child.stderr.on('data', (data) => { stderr += data.toString().slice(0, 1024) })
@@ -104,6 +107,23 @@ function install (file) {
       else reject(new Error(code === 1 && /User canceled|canceled/.test(stderr) ? 'authorization-cancelled' : `installer-failed (${code})`))
     })
   })
+}
+
+async function install (file, choices) {
+  if (!choices) return installPackage(file)
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'isparta-install-'))
+  const changes = path.join(temp, 'choices.plist')
+  try {
+    const entries = ['desktop', 'cep'].map((id) => `<dict>
+      <key>choiceIdentifier</key><string>${id}</string>
+      <key>choiceAttribute</key><string>selected</string>
+      <key>attributeSetting</key><integer>${choices[id] ? 1 : 0}</integer>
+    </dict>`).join('')
+    fs.writeFileSync(changes, `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><array>${entries}</array></plist>`)
+    await installPackage(file, changes)
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
+  }
 }
 
 module.exports = { manifestFile, download, install }

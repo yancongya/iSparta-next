@@ -154,7 +154,7 @@ export function verifyToolchain (pf, base, opts) {
  * 自包含诊断：探测本机工具目录，校验一个副本，返回可展示的汇总。
  * 供「关于」页的完整性状态卡片调用；只读、不抛错。
  */
-export function diagnoseToolchain () {
+export function diagnoseToolchain (appPath) {
   const pf = detectPlatform()
   let cwd = ''
   try { cwd = (getProcessBridge() && getProcessBridge().cwd && getProcessBridge().cwd()) || '' } catch (e) { /* ignore */ }
@@ -165,6 +165,7 @@ export function diagnoseToolchain () {
     { key: 'desktop', base: path.join(cwd || '.', 'public') },
     { key: 'static', base: path.join(cwd || '.', 'static') }
   ]
+  if (appPath) candidates.unshift({ key: 'desktop', base: appPath })
   try {
     const cepExt = typeof window !== 'undefined' && window.__adobe_cep__ &&
       typeof window.__adobe_cep__.getSystemPath === 'function' &&
@@ -175,11 +176,6 @@ export function diagnoseToolchain () {
     }
   } catch (e) { /* ignore */ }
   candidates.push({ key: 'cep', base: '.' })
-  const bases = {
-    desktop: path.join(cwd || '.', 'public'),
-    static: path.join(cwd || '.', 'static'),
-    cep: '.'
-  }
   for (let i = 0; i < candidates.length; i++) {
     const c = candidates[i]
     const dir = path.join(c.base, 'bin', pf)
@@ -189,6 +185,7 @@ export function diagnoseToolchain () {
     // ⚠ 校验 base 必须带平台子目录：cand = base/<exe>，工具实际在 bin/<pf>/<exe>。
     //   旧代码传 `bin`（漏 <pf>）→ 逐个查 bin/<exe> 全部 missing → 环境检查误报 0/N。
     //   Action.bin 走的是 bin/<pf>/，与本处口径必须一致。
+    const bases = { [c.key]: dir }
     const summary = verifyToolchain(pf, dir, { bases, log: false })
     summary.source = c.key
     summary.available = true

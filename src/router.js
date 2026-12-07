@@ -6,6 +6,8 @@ import RootGate from './ui-next/views/RootGate.vue'
 // RootGate 的引导浮层只对「没有自己窗口的一端」（CEP）为真（见 RootGate 注释），
 // 引导窗若加载 '/' 就只会渲染出一份空态工作台 —— 使用指导在桌面端从不出现。
 import Onboarding from './ui-next/onboarding/Onboarding.vue'
+import OnboardingWhatsNew from './ui-next/onboarding/OnboardingWhatsNew.vue'
+import { isUpgradeReplay } from './ui-next/onboarding/state'
 import { APP_NAME } from './brand'
 
 Vue.use(Router)
@@ -20,7 +22,9 @@ export default new Router({
       // 主进程 openOnboardingWindow() 加载 index.html#/onboarding
       path: '/onboarding',
       name: 'onboarding',
-      component: Onboarding,
+      component: {
+        render (h) { return h(isUpgradeReplay() ? OnboardingWhatsNew : Onboarding) }
+      },
       meta: {
         title: APP_NAME
       }

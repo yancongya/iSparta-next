@@ -397,6 +397,12 @@ module.exports = {
     "resultSummary":"成功 {ok} 个，失败 {fail} 个",
     // 关于与更新检查
     "aboutVersion":"当前版本",
+    "installationManagement":"安装管理",
+    "installationDesktopLocation":"桌面版位置",
+    "installationCepLocation":"AE 扩展位置",
+    "installationCepAbsent":"未检测到已安装的 AE 扩展",
+    "installationOpenPackage":"打开安装向导",
+    "installationOpenFailed":"无法启动安装向导。请用新版安装包覆盖安装后重试。",
     "aboutVersionTip":"更新说明",
     "aboutReleaseNotes":"更新日志",
     "aboutReleaseNotesVersion":"选择版本",

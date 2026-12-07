@@ -397,6 +397,12 @@ module.exports = {
     "resultSummary":"{ok} succeeded, {fail} failed",
     // about & update check
     "aboutVersion":"Current version",
+    "installationManagement":"Installation",
+    "installationDesktopLocation":"Desktop app location",
+    "installationCepLocation":"AE extension location",
+    "installationCepAbsent":"No installed AE extension detected",
+    "installationOpenPackage":"Open installer",
+    "installationOpenFailed":"Could not start the installer. Reinstall using the updated package and try again.",
     "aboutVersionTip":"Release notes",
     "aboutReleaseNotes":"Release notes",
     "aboutReleaseNotesVersion":"Select version",

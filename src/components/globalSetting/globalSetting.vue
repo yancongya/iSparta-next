@@ -391,6 +391,24 @@
              不再在这里重复展示进度（否则检查时会与弹窗同时「进行」）。 -->
         <p class="gs-hint">{{ $t('updateSettingsHint') }}</p>
 
+        <template v-if="supportsInstallationManagement">
+          <div class="gs-split"></div>
+          <template v-if="installationInfo">
+            <is-form-item :label="$t('installationDesktopLocation')">
+              <span class="gs-install-location">{{ installationInfo.desktop }}</span>
+            </is-form-item>
+            <is-form-item :label="$t('installationCepLocation')">
+              <div>
+                <div v-for="dir in installationInfo.cep" :key="dir" class="gs-install-location">{{ dir }}</div>
+                <span v-if="!installationInfo.cep.length">{{ $t('installationCepAbsent') }}</span>
+              </div>
+            </is-form-item>
+          </template>
+          <is-form-item :label="$t('installationManagement')">
+            <is-button size="sm" :loading="installationOpening" @click="openInstallationWizard">{{ $t('installationOpenPackage') }}</is-button>
+          </is-form-item>
+        </template>
+
         <div class="gs-split"></div>
 
         <!-- 工具链完整性：按清单核对编码器 SHA256 / 大小，只读诊断。
@@ -534,6 +552,8 @@ export default {
       seqBookmarkOpen: false,
       seqBookmarkLabel: '',
       appVersion: '',
+      installationOpening: false,
+      installationInfo: null,
       updateEnabled: true,
       // 工具链完整性诊断（只读，进入设置或手动刷新时计算）
       toolchain: null,
@@ -663,6 +683,10 @@ export default {
     },
     updateUi () {
       return updateService.getUpdateState()
+    },
+    supportsInstallationManagement () {
+      const api = window.ispartaAPI
+      return !!(api && api.window && this.updateUi.auto && this.updateUi.auto.canOpenInstaller)
     },
     updateChecking () {
       return !!(this.updateUi && this.updateUi.checking)
@@ -864,8 +888,28 @@ export default {
     if (this._unsubTheme) this._unsubTheme()
   },
   methods: {
-    /** 更新日志：只读弹窗，桌面/CEP 共用全局实例，不检查更新、不联网 */
     openReleaseNotes,
+    async readInstallationInfo () {
+      const api = window.ispartaAPI
+      if (!api || !api.window) return null
+      try {
+        this.installationInfo = await api.ipc.invoke('updater:installationInfo')
+        return this.installationInfo
+      } catch (e) { return null }
+    },
+    async openInstallationWizard () {
+      if (this.installationOpening) return
+      this.installationOpening = true
+      try {
+        const result = await window.ispartaAPI.ipc.invoke('updater:openInstaller')
+        if (!result || !result.ok) notice.error(this.$t('installationOpenFailed'))
+      } catch (e) {
+        notice.error(this.$t('installationOpenFailed'))
+      } finally {
+        this.installationOpening = false
+      }
+    },
+    /** 更新日志：只读弹窗，桌面/CEP 共用全局实例，不检查更新、不联网 */
     /** 打开产品官网。走 hostAdapter 是硬要求：CEP 下必须用系统浏览器打开 */
     openSite () {
       hostAdapter.openExternal(LANDING_URL)
@@ -1066,7 +1110,7 @@ export default {
       // 锁定时也允许打开：转换失败若未解锁，按钮会「点了没反应」
       this.dialogFormVisible = true
       // 进入「关于」相关设置时跑一次工具链只读诊断（失败静默，不阻断）
-      if (!this.toolchain) { this.refreshToolchain() }
+      if (!this.toolchain) { this.refreshToolchain() } else { this.readInstallationInfo() }
     },
     openConfigDir () {
       try {
@@ -1078,10 +1122,11 @@ export default {
         }
       } catch (e) { /* ignore */ }
     },
-    refreshToolchain () {
+    async refreshToolchain () {
       this.toolchainChecking = true
       try {
-        this.toolchain = diagnoseToolchain()
+        const installation = await this.readInstallationInfo()
+        this.toolchain = diagnoseToolchain(installation && installation.appPath)
       } catch (e) {
         this.toolchain = { available: false, platform: '?', checked: 0, failed: 0, skipped: 0, bad: [] }
       } finally {

@@ -5,11 +5,12 @@
  * - Dev / 非 AppImage / 非 NSIS 一律不启用
  */
 
-import { app, ipcMain } from 'electron'
-import { resetOnboardingForReplay } from './onboarding-replay'
+import { app, ipcMain, shell } from 'electron'
 import macPkg from './macPkgUpdate'
 
 let updater = null
+let openingInstaller = false
+let maintenanceCopy = ''
 let state = {
   supported: false,
   checking: false,
@@ -48,9 +49,14 @@ export function supportsAutoUpdate () {
 function snapshot () {
   return Object.assign({}, state, {
     supported: supportsAutoUpdate(),
+    canOpenInstaller: canOpenInstaller(),
     reason: autoUpdateSupportReason(),
     packaged: !!app.isPackaged
   })
+}
+
+function canOpenInstaller () {
+  return app.isPackaged && ['win32', 'darwin'].includes(process.platform)
 }
 
 function broadcast () {
@@ -101,6 +107,7 @@ function loadUpdater () {
       state.downloaded = true
       state.progress = 100
       state.version = (info && info.version) || state.version
+      state.file = (info && info.downloadedFile) || ''
       broadcast()
     })
     updater.on('error', (err) => {
@@ -118,6 +125,7 @@ function loadUpdater () {
 
 /** 主动触发下载（检查已有新版时调用） */
 export async function startAutoDownload (result) {
+  if (openingInstaller) return { ok: false, reason: 'installer-opening', state: snapshot() }
   if (!supportsAutoUpdate()) {
     return { ok: false, reason: 'unsupported', state: snapshot() }
   }
@@ -184,19 +192,29 @@ export async function quitAndInstall (opts) {
     state.error = null
     broadcast()
     try {
-      await macPkg.install(state.file)
+      const fs = require('fs')
+      const path = require('path')
+      const { EXT_ID, resolveUserExtParent } = require('./cepSync')
+      const cepSystemParent = '/Library/Application Support/Adobe/CEP/extensions'
+      const cep = [cepSystemParent, resolveUserExtParent()].some((parent) =>
+        fs.existsSync(path.join(parent, EXT_ID, 'CSXS', 'manifest.xml'))
+      )
+      await macPkg.install(state.file, { desktop: true, cep })
       const { execFileSync } = require('child_process')
       const installedVersion = execFileSync('/usr/libexec/PlistBuddy', [
         '-c', 'Print :CFBundleShortVersionString', '/Applications/iSparta-next.app/Contents/Info.plist'
       ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
       if (installedVersion !== state.version) throw new Error('installed-version-mismatch')
+      if (cep) {
+        const cepInfo = JSON.parse(fs.readFileSync(path.join(cepSystemParent, EXT_ID, 'version.json'), 'utf8'))
+        if (cepInfo.version !== state.version) throw new Error('installed-cep-version-mismatch')
+      }
       try { require('fs').unlinkSync(state.file) } catch (e) { /* cache cleanup is best effort */ }
       state.file = ''
       state.installing = false
       state.downloaded = false
       state.completed = true
       broadcast()
-      try { resetOnboardingForReplay() } catch (e) { /* ignore */ }
       setTimeout(() => {
         app.relaunch({ execPath: '/Applications/iSparta-next.app/Contents/MacOS/isparta-next' })
         app.quit()
@@ -226,9 +244,6 @@ export async function quitAndInstall (opts) {
       }
     } catch (eNotify) { /* 通知失败不阻断安装 */ }
 
-    // 重置首启引导标记：升级后按产品策略重播一遍引导（引导窗本身由渲染层判定）
-    try { resetOnboardingForReplay() } catch (eReset) { /* ignore */ }
-
     // 略等一拍让 Toast 露出，再关应用进安装
     const run = () => {
       // isSilent=true：追加 NSIS `/S`，静默安装，不再弹安装向导。
@@ -253,6 +268,55 @@ export function getAutoUpdateState () {
 }
 
 export function registerAutoUpdateIpc () {
+  ipcMain.handle('updater:installationInfo', () => {
+    const fs = require('fs')
+    const path = require('path')
+    const { EXT_ID, resolveCommonExtParentCandidates, resolveUserExtParent } = require('./cepSync')
+    const parents = process.platform === 'darwin'
+      ? ['/Library/Application Support/Adobe/CEP/extensions']
+      : resolveCommonExtParentCandidates()
+    parents.push(resolveUserExtParent())
+    return {
+      appPath: app.getAppPath(),
+      version: app.getVersion(),
+      desktop: process.platform === 'darwin'
+        ? path.resolve(process.execPath, '../../..')
+        : path.dirname(process.execPath),
+      cep: parents.filter(Boolean).map((dir) => path.join(dir, EXT_ID))
+        .filter((dir) => fs.existsSync(path.join(dir, 'CSXS', 'manifest.xml')))
+    }
+  })
+  ipcMain.handle('updater:openInstaller', async () => {
+    if (!canOpenInstaller() || state.installing || state.downloading || openingInstaller) {
+      return { ok: false }
+    }
+    openingInstaller = true
+    try {
+      const fs = require('fs')
+      const path = require('path')
+      let file = state.downloaded && state.file && fs.existsSync(state.file) ? state.file : ''
+      if (!file && process.platform === 'win32') {
+        const cached = path.join(path.dirname(process.execPath), 'maintenance-setup.exe')
+        if (!fs.existsSync(cached)) return { ok: false, reason: 'installer-unavailable' }
+        if (!maintenanceCopy || !fs.existsSync(maintenanceCopy)) {
+          const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'isparta-maintenance-'))
+          const copy = path.join(dir, 'maintenance-setup.exe')
+          await fs.promises.copyFile(cached, copy)
+          maintenanceCopy = copy
+        }
+        file = maintenanceCopy
+      }
+      if (!file && process.platform === 'darwin') {
+        file = await macPkg.download(app.getVersion(), process.arch === 'arm64' ? 'arm64' : 'x64', () => {}, { versioned: true })
+      }
+      const error = await shell.openPath(file)
+      return { ok: !error }
+    } catch (e) {
+      return { ok: false, reason: 'installer-unavailable' }
+    } finally {
+      openingInstaller = false
+    }
+  })
   ipcMain.handle('updater:autoState', async () => snapshot())
   ipcMain.handle('updater:autoDownload', async (event, result) => startAutoDownload(result))
   ipcMain.handle('updater:quitAndInstall', async (event, opts) => quitAndInstall(opts))

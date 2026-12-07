@@ -605,3 +605,6 @@ html.is-cep {
   color: var(--is-accent);
   &:hover { color: var(--is-accent); background: var(--is-accent-soft); }
 }
+.gs-install-location {
+  overflow-wrap: anywhere;
+}

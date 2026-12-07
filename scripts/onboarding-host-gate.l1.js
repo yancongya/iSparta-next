@@ -92,6 +92,29 @@ const CEP = {
   windowExtra: { __adobe_cep__: true }
 }
 
+const records = new Map([['onboardingState', JSON.stringify({
+  version: 1, done: true, appVersion: '3.11.0'
+})]])
+const recordContext = vm.createContext({
+  Vue: { observable: (value) => value },
+  hostAdapter: { kind: 'electron' },
+  APP_VERSION: '3.12.0',
+  storage: {
+    getItem: (key) => records.get(key),
+    setItem: (key, value) => records.set(key, value)
+  }
+})
+vm.runInContext(raw.replace(/^import .*$/gm, '').replace(/^export default .*$/gm, '').replace(/^export /gm, ''), recordContext)
+ok('桌面从历史完成记录识别升级', vm.runInContext('isUpgradeReplay()', recordContext))
+vm.runInContext('markDone()', recordContext)
+ok('桌面完成当前版本说明', vm.runInContext('isDone()', recordContext))
+vm.runInContext("hostAdapter.kind = 'cep'", recordContext)
+ok('桌面看完说明后，CEP 仍独立识别升级', vm.runInContext('isUpgradeReplay() && !isDone()', recordContext))
+vm.runInContext('markDone()', recordContext)
+ok('CEP 完成说明后不再提示', vm.runInContext('isDone()', recordContext))
+records.clear()
+ok('无历史记录时走首次引导', vm.runInContext('shouldAutoOpen() && !isUpgradeReplay()', recordContext))
+
 // ① 真桌面：有 ipc + window 组 + kind=electron → 发 open/close，不开浮层
 const fixDesktopOpen = run(DESKTOP, fixedDesktopSrc, 'open()')
 const fixDesktopClose = run(DESKTOP, fixedDesktopSrc, 'close()')

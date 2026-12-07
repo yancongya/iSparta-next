@@ -397,6 +397,12 @@ module.exports = {
     "resultSummary":"成功 {ok} 個，失敗 {fail} 個",
     // 關於與更新檢查
     "aboutVersion":"目前版本",
+    "installationManagement":"安裝管理",
+    "installationDesktopLocation":"桌面版位置",
+    "installationCepLocation":"AE 擴充功能位置",
+    "installationCepAbsent":"未偵測到已安裝的 AE 擴充功能",
+    "installationOpenPackage":"開啟安裝精靈",
+    "installationOpenFailed":"無法啟動安裝精靈。請使用新版安裝套件覆蓋安裝後再試。",
     "aboutVersionTip":"更新說明",
     "aboutReleaseNotes":"更新日誌",
     "aboutReleaseNotesVersion":"選擇版本",

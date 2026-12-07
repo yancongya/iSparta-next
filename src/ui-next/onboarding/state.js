@@ -13,13 +13,12 @@
  *     一切由 state.open 驱动。
  * 统一入口是 open()/finish()，内部按 hostAdapter.kind 分流，调用方无需分支。
  *
- * 持久化：走 node-env 的 storage 桥，键 `onboardingState`，值 `{ version, done, appVersion }`。
- * 桌面与 CEP 各自独立判定（各自的 storage 文件）。
+ * 持久化：桌面使用 onboardingState-app，CEP 使用 onboardingState-cep。
+ * 尚未写入分端记录时，读取历史 onboardingState 标记。
  *
  * 两个版本维度，别混：
  *   · `version`（本文件的 VERSION）—— **引导内容改版**，自增即让所有人重看一遍；
- *   · `appVersion` —— **应用版本**，升级后在**新版本上**再复播一次
- *     （产品策略：升级后重看引导，见 autoUpdate.js 的 resetOnboardingForReplay）。
+ *   · `appVersion` —— **应用版本**，以已完成记录识别升级并显示更新说明。
  *
  * ⚠ 为什么 appVersion 要写进记录、读的时候比，而不是只在 quitAndInstall 里重置：
  *   「升级后复播」原先只挂在 electron-updater 的 quitAndInstall 上。但 Windows 上
@@ -41,6 +40,10 @@ import { APP_VERSION } from '../../brand'
 
 /** 存储键 */
 export const KEY = 'onboardingState'
+
+function hostRecordKey () {
+  return hostAdapter.kind === 'cep' ? KEY + '-cep' : KEY + '-app'
+}
 /** 当前引导版本；改版后自增即可让所有用户重新看一遍 */
 export const VERSION = 1
 
@@ -85,7 +88,7 @@ function isElectronDesktop () {
  */
 function readRecord () {
   try {
-    const raw = storage.getItem(KEY)
+    const raw = storage.getItem(hostRecordKey()) || storage.getItem(KEY)
     if (!raw) { return { ok: true, record: null } }
     const parsed = JSON.parse(raw)
     return { ok: true, record: parsed && typeof parsed === 'object' ? parsed : null }
@@ -121,7 +124,7 @@ export function isUpgradeReplay () {
 /** 写入完成标记（带上写标记时的应用版本，供升级后比对） */
 export function markDone () {
   try {
-    storage.setItem(KEY, JSON.stringify({ version: VERSION, done: true, appVersion: APP_VERSION }))
+    storage.setItem(hostRecordKey(), JSON.stringify({ version: VERSION, done: true, appVersion: APP_VERSION }))
   } catch (e) { /* 写不进去也不阻断用户 */ }
 }
 
@@ -166,7 +169,7 @@ export function finish () {
 /** dev 用：清掉标记，便于反复验证首启流程 */
 export function reset () {
   try {
-    storage.setItem(KEY, JSON.stringify({ version: 0, done: false }))
+    storage.setItem(hostRecordKey(), JSON.stringify({ version: 0, done: false }))
   } catch (e) { /* ignore */ }
 }
 
