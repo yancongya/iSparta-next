@@ -429,17 +429,47 @@
   var appPathListeners = []
   var runningProcs = []
 
+  /** 扩展根解析自愈：getSystemPath 在跨源 HMR 页（http://127.0.0.1:8082）可能只
+   * 给到容器目录（…\CEP\extensions），落不到真正的扩展子目录，version.json 也就不在位。
+   * 容器里按本产品扩展目录名（io.github.isparta-next[.dev]）找回真身。 */
+  function healExtRoot (p) {
+    try {
+      if (!p || existsSync(path.join(p, 'version.json'))) { return p }
+      var kids = readdirSync(p)
+      var href = ''
+      try { href = (typeof location !== 'undefined' && location && location.href) || '' } catch (eH) { href = '' }
+      var m = String(href).match(/io\.github\.isparta-next(?:\.dev)?(?=\/|$)/)
+      var want = m ? m[0] : (String(href).indexOf(':8082') !== -1 ? 'io.github.isparta-next.dev' : 'io.github.isparta-next')
+      for (var i = 0; i < kids.length; i++) {
+        if (kids[i] === want && existsSync(path.join(p, kids[i], 'version.json'))) {
+          return path.join(p, kids[i])
+        }
+      }
+      for (var j = 0; j < kids.length; j++) {
+        if (/^io\.github\.isparta-next(\.dev)?$/.test(kids[j]) && existsSync(path.join(p, kids[j], 'version.json'))) {
+          return path.join(p, kids[j])
+        }
+      }
+    } catch (e) { /* best effort：自愈失败保持原值 */ }
+    return p
+  }
+
   function extensionAppPath () {
     try {
       var cs = (typeof window !== 'undefined' && window.ispartaCS) || null
       if (cs && cs.getExtensionPath) {
         var p = cs.getExtensionPath()
-        if (p) { return p }
+        if (p) { return healExtRoot(p) }
       }
     } catch (e) { /* fall through */ }
-    // Node 侧脚本才有 __dirname；浏览器 script 标签加载时退回空
+    // Node 侧脚本才有 __dirname；浏览器 script 标签加载时退回空。
+    // __dirname 本身可能就是扩展根（Node 绑定按扩展注册），先认它，再退回上一级。
     var dir = (typeof __dirname === 'string' && __dirname) || ''
-    return dir ? path.join(dir, '..') : ''
+    if (!dir) { return '' }
+    try {
+      if (existsSync(path.join(dir, 'version.json'))) { return dir }
+    } catch (eD) { /* ignore */ }
+    return healExtRoot(path.join(dir, '..'))
   }
 
   /**
@@ -561,7 +591,7 @@
     try {
       var root = extensionAppPath()
       if (!root) { return '' }
-      var raw = readFileSync(nodePath.join(root, 'version.json'), 'utf-8')
+      var raw = readFileSync(path.join(root, 'version.json'), 'utf-8')
       var doc = JSON.parse(raw || '{}')
       return (doc && doc.version) || ''
     } catch (e) { return '' }

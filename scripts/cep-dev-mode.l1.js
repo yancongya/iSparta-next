@@ -131,5 +131,32 @@ const writers = []
 scanWriters(path.join(ROOT, 'scripts'), writers)
 ok('全仓 scripts 无脚本写入源码/任何 manifest', writers.length === 0, writers)
 
+const launcher = fs.readFileSync(path.join(ROOT, 'targets/cep/dev-hmr.html'), 'utf8')
+const launcherScript = launcher.match(/<script>([\s\S]*?)<\/script>/)[1]
+for (const [label, status, body, event, expected] of [
+  ['HMR 就绪', 200, 'isparta-cep-hmr', 'onload', 'http://127.0.0.1:8082/'],
+  ['其他服务占用端口', 200, 'other service', 'onload', './ui/index.html'],
+  ['探针请求失败', 404, '', 'onload', './ui/index.html'],
+  ['探针超时', 0, '', 'ontimeout', './ui/index.html']
+]) {
+  const navigations = []
+  let fallbackTimer
+  class Probe {
+    open () {}
+    send () {
+      this.status = status
+      this.responseText = body
+      this[event]()
+    }
+  }
+  vm.runInNewContext(launcherScript, {
+    XMLHttpRequest: Probe,
+    location: { replace: (url) => navigations.push(url) },
+    setTimeout: (callback) => { fallbackTimer = callback }
+  })
+  fallbackTimer()
+  ok(label, navigations.length === 1 && navigations[0] === expected, navigations)
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exitCode = failed ? 1 : 0

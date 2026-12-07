@@ -45,6 +45,15 @@ module.exports = {
     hot: process.env.BUILD_TARGET === 'cep',
     liveReload: false,
     inline: false,
+    before (app, server) {
+      if (process.env.BUILD_TARGET !== 'cep') return
+      app.get('/dev-hmr-probe', (req, res) => {
+        // The DEV bootstrap is opened from file:// inside CEP.
+        res.set('Access-Control-Allow-Origin', 'null')
+        res.set('Cache-Control', 'no-store')
+        server.middleware.waitUntilValid(() => res.type('text').send('isparta-cep-hmr'))
+      })
+    },
     // HMR 下让 /lib/cep-bridge.js 可解析到 targets/cep/lib（禁止打进 bundle）
     contentBase: process.env.BUILD_TARGET === 'cep'
       ? require('path').join(__dirname, 'targets', 'cep')

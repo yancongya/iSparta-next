@@ -16,7 +16,10 @@
         var probe = new XMLHttpRequest()
         probe.open('GET', 'http://127.0.0.1:8082/dev-hmr-probe?t=' + Date.now(), true)
         probe.timeout = 1500
-        probe.onload = function () { goHmr() }
+        probe.onload = function () {
+          if (probe.status === 200 && probe.responseText === 'isparta-cep-hmr') goHmr()
+          else goBuilt()
+        }
         probe.onerror = probe.ontimeout = function () { goBuilt() }
         probe.send()
       } catch (e) { goBuilt() }
