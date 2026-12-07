@@ -34,7 +34,7 @@
 - 启动约 8 秒后向 **GitHub Releases** 检查一次版本（仅携带版本号与系统类型，可在 **默认设置 → 自动检查更新** 关闭）；发现新版在**应用内右下角**弹出非阻断卡片，确认后下载，完成后提示**重启以更新**。
 - **Windows（NSIS）/ Linux（AppImage）/ macOS（pkg）** 均支持应用内更新，macOS 安装时请求管理员权限；CI 包未签名，系统可能要求手动允许打开。**AE 面板**复用同一官方安装包，装完需重启 After Effects。
 - 机制、架构与限制见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md#更新机制)；发版步骤见 [`docs/RELEASE.md`](docs/RELEASE.md)；Windows 免费签名见 [`docs/SIGNPATH.md`](docs/SIGNPATH.md)。
-- **下载的安装包放在哪、会不会堆积**：Windows 安装版在 `%LOCALAPPDATA%\isparta-next-updater`（最多两个整包，下次下载时清空 `pending`），macOS pkg 装完即删；只有 **AE 面板内更新**会跨版本留下旧安装包。完整路径、清理命令与代码依据见 [`docs/AUTO-UPDATE-CACHE.md`](docs/AUTO-UPDATE-CACHE.md)。
+- **下载的安装包放在哪、会不会堆积**：Windows 安装版在 `%LOCALAPPDATA%\isparta-next-updater`（最多两个整包，下次下载时清空 `pending`），macOS pkg 装完即删；AE 面板下载的是不带版本号的稳定文件名，每次同名覆盖，装完即删，中断留下的残片会在下次下载前清理。完整路径、清理命令与代码依据见 [`docs/AUTO-UPDATE-CACHE.md`](docs/AUTO-UPDATE-CACHE.md)。
 
 > **安装与更新**：Windows 与 macOS 安装包固定系统级；检测到 After Effects 时同步部署同版本 CEP。桌面版和 AE 面板共用官方安装包更新，完成后按提示重启桌面版或 After Effects。AE 面板能力与升级边界见 [`docs/CEP-UPGRADE-SCOPE.md`](docs/CEP-UPGRADE-SCOPE.md)。
 
@@ -47,7 +47,7 @@
 - **设置分栏**：输出设置与全局设置改为顶部固定分类（基础 / 路径 / 动画 / 压缩），AE 窄面板收成纯图标 tab；切换分类面板高度稳定不跳动
 - **大小预估与自检**：转换前按目标体积预估起始档位并在任务条右上角、合成树状态列常驻显示预估产物大小（≈xx KB/MB，点角标按格式轮换、悬停看明细；序列帧按全部帧统计）；编码器哈希清单自检，损坏自动改用健康副本，「关于」页可查看结果
 - **输出操作**：复制已完成任务的文件；按住 Alt 悬停工具栏按钮可直接打开输出目录
-- **一体安装**：固定系统级安装（UAC 授权，CEP 进 Common Files，全机只留一份），自动扫描 AE 版本，桌面与扩展均显示版本号
+- **向导式一体安装**：固定系统级安装（UAC 授权，CEP 进 Common Files，全机只留一份），可选安装目录并按「桌面版 / AE 扩展」勾选组件，维护页支持更改、修复、重装与卸载；系统语言为简中 / 繁中 / 英文时安装界面跟随，「关于」页可查看安装位置并打开安装向导
 - **首启引导（7 页）**：欢迎 → 导入 → 输出 → 命名 → 路径变量 → AE → 完成，搭配流体光晕背景，一次讲清导入方式、输出设置与命名规则
 - **品牌标识统一**：桌面端、AE CEP 面板与产品官网统一采用默认静态、悬停（hover）切换动态的品牌 logo 交互；首启欢迎页使用动态状态循环图形
 - **更新日志**：「关于」页新增更新日志入口，可查看要点摘要、展开详细说明并回看历史版本；CEP 下更新、升级与更新日志弹窗均上下铺满、内容区内部滚动
