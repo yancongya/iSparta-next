@@ -44,6 +44,13 @@ function main () {
 
   // ---- 2) 用真实 git 独立算 v3.10.3 清单 ----
   const data = scope.collect('v3.10.3', 'v3.10.2')
+  // 浅克隆（默认 fetch-depth: 1）拿不到历史 tag：这是环境缺失，不是代码回归。
+  // 显式 SKIP 并给出修复命令，避免整支守卫在 CI / 新克隆上以 TypeError 误红。
+  const tagsReady = !data.error && Array.isArray(data.internal)
+  if (!tagsReady) {
+    console.log('  SKIP 缺少 v3.10.2 / v3.10.3 tag（' + (data.error || 'no-internal') + '），跳过 git 清单相关断言')
+    console.log('       修复：git fetch origin --tags（npm test 的 CI 作业已改为 fetch-depth: 0）')
+  } else {
   ok('prev..tag 清单可计算', !data.error && data.count > 0, { error: data.error, count: data.count })
   ok('用户可见提交数与内部提交分开统计', data.count === 31 && data.internalCount === 16,
     { count: data.count, internalCount: data.internalCount })
@@ -53,11 +60,13 @@ function main () {
   ok('关键用户功能确实在清单中（防过滤过猛）',
     ['统一询问面板', '对比弹窗重构', '本地调试日志接口', '防覆盖主体'].every((k) =>
       subjects.some((s) => s.indexOf(k) >= 0) || data.internal.some((c) => c.subject.indexOf(k) >= 0)))
+  }
 
   // ---- 3) 声明正则 ----
   ok('声明正则只认整数 N', scope.DECL_RE.test('<!-- RELEASE_SCOPE: 31 -->') &&
     !scope.DECL_RE.test('<!-- RELEASE_SCOPE: x -->'))
 
+  if (tagsReady) {
   // CI 场景：本版 tag 在 bump 前尚未创建，collect 回退 HEAD 作终点。
   // 本地已建 tag 时终点是 tag；两者用户可见提交数应一致（bump commit 被排除）。
   const pending = scope.collect('v9.9.9-notyet', 'v3.10.2') // tag 不存在 → 终点回退 HEAD
@@ -86,6 +95,7 @@ function main () {
     fs.writeFileSync(p, backup, 'utf8')
   }
   ok('临时改动已恢复', fs.readFileSync(p, 'utf8') === backup)
+  }
 
   // ---- 6) 格式化仍清掉声明注释（不污染 App 弹窗）----
   const raw = read('src/util/updateCheck.js')

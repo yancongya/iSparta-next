@@ -25,6 +25,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          # 守卫 release-notes-scope 要按 prev..tag 复算提交清单，浅克隆没有 tag 会误红
+          fetch-depth: 0
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:

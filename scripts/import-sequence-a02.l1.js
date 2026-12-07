@@ -128,11 +128,16 @@ function cleanFixture () {
 async function run () {
   const png = fs.readFileSync(nodePath.join(ROOT, 'test/pngs/cool_00.png'))
   try {
-    // posix / win32 两套 path 实现各跑一遍：分组逻辑不应依赖平台分隔符
-    for (const [implLabel, pathImpl] of [
-      ['posix', nodePath.posix],
-      ['win32', nodePath.win32]
-    ]) {
+    // posix / win32 两套 path 实现各跑一遍：分组逻辑不应依赖平台分隔符。
+    // win32 分支要读真实 fixture：非 Windows 主机上 win32 实现会把 /home/... 转成
+    // \home\... 反斜杠路径，fs 必然 ENOENT（Linux CI 曾整支误红），故只在本机跑。
+    const IMPLS = [['posix', nodePath.posix]]
+    if (process.platform === 'win32') {
+      IMPLS.push(['win32', nodePath.win32])
+    } else {
+      console.log('  SKIP win32 分支：非 Windows 主机无法用反斜杠路径读取真实 fixture')
+    }
+    for (const [implLabel, pathImpl] of IMPLS) {
       for (const c of CASES) {
         const dir = makeFixture(c.name.replace(/\W+/g, '-'), c.files)
         const ctx = makeCtx(pathImpl)
