@@ -137,9 +137,32 @@ var state = {
   locked: false
 }
 
+/**
+ * 任务列表的 storage 键按宿主分：桌面 `iSparta-item` / CEP `iSparta-item-cep`。
+ *
+ * 为什么要分：桌面与 AE 面板（CEP）共用同一份 storage 文件
+ * （~/.isparta-next/localstorage[-dev].json；同文件里 updateCheck.app 与
+ * updateCheck.cep 早就是这么分键的，见 util/updatePrefs.js）。共用一个键有两个后果：
+ *   ① 桌面导入的文件任务被 CEP 启动时一并恢复 → 面板凭空显示桌面的任务
+ *      （真机实测：面板里出现 F:\iSparta\test\apng\cool.png）。
+ *      而 host-env.supportsFileImport = !isCep —— CEP 根本不支持文件导入，
+ *      这些任务只可能来自桌面端，恢复它们纯属串台。
+ *   ② 反过来 CEP 的 persistItems 会用「只剩 Comp 任务」的 state.items 整份覆盖该键
+ *      → 桌面的任务被清掉。restore 里文件不存在还会先丢弃该条，更容易触发。
+ *
+ * 判据与 util/updatePrefs.js 的 isCepHost 保持一致：宿主判定必须惰性求值 ——
+ * CEP 的桥可能晚于本模块被 import，模块级求值会把 CEP 误判成桌面；
+ * window.__adobe_cep__ 由 CEP 宿主本身注入，是最早可用的信号。
+ */
+function taskItemsKey () {
+  if (typeof window === 'undefined') { return 'iSparta-item' }
+  var isCep = !!(window.__adobe_cep__ || window.ispartaCepBridge || (window.cep && window.cep.fs))
+  return isCep ? 'iSparta-item-cep' : 'iSparta-item'
+}
+
 const persistItems = _.debounce(function () {
   var payload = JSON.stringify(state.items)
-  storage.setItem('iSparta-item', payload)
+  storage.setItem(taskItemsKey(), payload)
 }, 200)
 
 /**
@@ -304,13 +327,31 @@ if (!globalSetting) {
   } catch (e) { /* globalSetting 非法时忽略，后续逻辑会重建 */ }
 }
 // get localstorage data
-var localData = window.storage.getItem('iSparta-item')
+// 任务键按宿主分（判据与理由见上方 taskItemsKey）。
+// CEP 侧第一次没有本宿主的键：从旧键一次性搬【仅 Comp 任务】。旧键是双端共写的，
+// 里面的文件任务属于桌面端，搬过来等于把串台再复制一遍；搬 Comp 是为了给下面
+// collectComps 的「按工程+合成恢复单项设置」留数据源（restore 对 Comp 是跳过的）。
+var taskKey = taskItemsKey()
+if (taskKey !== 'iSparta-item' && !window.storage.getItem(taskKey)) {
+  try {
+    var legacyTaskRaw = window.storage.getItem('iSparta-item')
+    if (legacyTaskRaw) {
+      var migratedComps = _.filter(JSON.parse(legacyTaskRaw), function (it) {
+        return it && it.basic && it.basic.type === 'Comp'
+      })
+      if (migratedComps.length) { window.storage.setItem(taskKey, JSON.stringify(migratedComps)) }
+    }
+  } catch (eTaskMig) { /* 旧键损坏时忽略，不阻断启动 */ }
+}
+var localData = window.storage.getItem(taskKey)
 if (localData) {
   // 取loaclstorage时重置进度
   var localItems = JSON.parse(localData)
   let items = [];
   _.each(localItems, function (item) {
-    // CEP 合成任务实时同步，不恢复本地旧列表
+    // CEP 合成任务实时同步，不恢复本地旧列表；
+    // 且 CEP 不支持文件导入，即使 iSparta-item-cep 曾被历史版本污染也不得恢复非 Comp 任务。
+    if (taskKey !== 'iSparta-item') { return }
     if (item && item.basic && item.basic.type === 'Comp') { return }
     let isError = false;
     for (let i = 0; i < item.basic.fileList.length; i++) {
@@ -909,8 +950,10 @@ const actions = {
             (!requireProjectPath || it.basic.projectPath)) previousComps.push(it)
       })
     }
+    var currentTaskKey = typeof taskItemsKey === 'function' ? taskItemsKey() : 'iSparta-item'
     try {
-      var savedItems = JSON.parse(storage.getItem('iSparta-item') || '[]')
+      // 读本宿主的键（见 taskItemsKey）：CEP 读旧键会把桌面端的文件任务当合成设置源
+      var savedItems = JSON.parse(storage.getItem(currentTaskKey) || '[]')
       collectComps(savedItems, true)
     } catch (e) { /* 忽略损坏的旧任务缓存 */ }
     // 内存状态优先于 debounce 尚未落盘的旧快照。
@@ -929,9 +972,11 @@ const actions = {
       previousByKey[compKey(it.basic)] = it
       previousByIndex[compIndexKey(it.basic)] = it
     })
-    var remain = _.filter(state.items, function (it) {
-      return !(it && it.basic && it.basic.type === 'Comp')
-    })
+    var remain = currentTaskKey !== 'iSparta-item'
+      ? []
+      : _.filter(state.items, function (it) {
+          return !(it && it.basic && it.basic.type === 'Comp')
+        })
     _.each(gen, function (g) {
       var itemData = _.cloneDeep(_.extend({}, tempState, { basic: g.basic, options: g.options }))
       var previous = previousByKey[compKey(g.basic)] || previousByIndex[compIndexKey(g.basic)]
