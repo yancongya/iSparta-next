@@ -429,17 +429,47 @@
   var appPathListeners = []
   var runningProcs = []
 
+  /** 扩展根解析自愈：getSystemPath 在跨源 HMR 页（http://127.0.0.1:8082）可能只
+   * 给到容器目录（…\CEP\extensions），落不到真正的扩展子目录，version.json 也就不在位。
+   * 容器里按本产品扩展目录名（io.github.isparta-next[.dev]）找回真身。 */
+  function healExtRoot (p) {
+    try {
+      if (!p || existsSync(path.join(p, 'version.json'))) { return p }
+      var kids = readdirSync(p)
+      var href = ''
+      try { href = (typeof location !== 'undefined' && location && location.href) || '' } catch (eH) { href = '' }
+      var m = String(href).match(/io\.github\.isparta-next(?:\.dev)?(?=\/|$)/)
+      var want = m ? m[0] : (String(href).indexOf(':8082') !== -1 ? 'io.github.isparta-next.dev' : 'io.github.isparta-next')
+      for (var i = 0; i < kids.length; i++) {
+        if (kids[i] === want && existsSync(path.join(p, kids[i], 'version.json'))) {
+          return path.join(p, kids[i])
+        }
+      }
+      for (var j = 0; j < kids.length; j++) {
+        if (/^io\.github\.isparta-next(\.dev)?$/.test(kids[j]) && existsSync(path.join(p, kids[j], 'version.json'))) {
+          return path.join(p, kids[j])
+        }
+      }
+    } catch (e) { /* best effort：自愈失败保持原值 */ }
+    return p
+  }
+
   function extensionAppPath () {
     try {
       var cs = (typeof window !== 'undefined' && window.ispartaCS) || null
       if (cs && cs.getExtensionPath) {
         var p = cs.getExtensionPath()
-        if (p) { return p }
+        if (p) { return healExtRoot(p) }
       }
     } catch (e) { /* fall through */ }
-    // Node 侧脚本才有 __dirname；浏览器 script 标签加载时退回空
+    // Node 侧脚本才有 __dirname；浏览器 script 标签加载时退回空。
+    // __dirname 本身可能就是扩展根（Node 绑定按扩展注册），先认它，再退回上一级。
     var dir = (typeof __dirname === 'string' && __dirname) || ''
-    return dir ? path.join(dir, '..') : ''
+    if (!dir) { return '' }
+    try {
+      if (existsSync(path.join(dir, 'version.json'))) { return dir }
+    } catch (eD) { /* ignore */ }
+    return healExtRoot(path.join(dir, '..'))
   }
 
   /**
@@ -561,7 +591,7 @@
     try {
       var root = extensionAppPath()
       if (!root) { return '' }
-      var raw = readFileSync(nodePath.join(root, 'version.json'), 'utf-8')
+      var raw = readFileSync(path.join(root, 'version.json'), 'utf-8')
       var doc = JSON.parse(raw || '{}')
       return (doc && doc.version) || ''
     } catch (e) { return '' }
@@ -662,6 +692,32 @@
   }
 
   /**
+   * 清上一次下载 / 安装中断留下的残片（点名删除，不扫目录、不碰整包）：
+   *   `<包名>.part`        —— 下载中途 AE 被杀留下的半截文件（约 100MB）
+   *   `<包名>.self-update` —— 安装器被杀没删掉的自更新哨兵（0 字节，但留着会让
+   *                            用户以后手动双击同一个 exe 时被强制静默安装）
+   * 两个残片的路径都由本次目标包名唯一决定：CI 上传的是不带版本号的稳定别名
+   * （isparta-next-<os>-<arch>.<ext>，每次同名覆盖），所以点名删除即可，不必
+   * readdir 扫目录 —— 也就不会误删同目录里桌面 pkg 通道（macOS 共用
+   * $TMPDIR/iSparta/update）的版本化文件；那边 macPkgUpdate 的清扫正则要求版本段，
+   * 同样不匹配本别名。
+   * 整包本身不在此删：失败 / 取消时保留供同一次 AE 会话内重试，成功后由 runInstaller
+   * 删；再下载时 startDownload 的 existsSync+unlinkSync 兜底，目录里始终最多 1 个整包。
+   * ⚠ 只能在下载开始前调用，且安装中必须先被 busy 护栏挡住：`.self-update` 是
+   *   installer.nsh 判「静默安装」的依据（`$EXEPATH.self-update`），安装进行中删掉
+   *   会让安装器弹原生向导。面板崩溃后安装器仍在跑的极端情况见 docs/AUTO-UPDATE-CACHE.md。
+   */
+  function sweepUpdateResidue (dest) {
+    if (!hasNode || !nodeFs || !dest) { return }
+    var residues = [dest + '.part', dest + '.self-update']
+    for (var i = 0; i < residues.length; i++) {
+      try {
+        if (existsSync(residues[i])) { nodeFs.unlinkSync(residues[i]) }
+      } catch (e) { /* best effort：单个残片删不掉也不中断下载 */ }
+    }
+  }
+
+  /**
    * updater:download —— 流式下整包（GitHub release 资产，约 100MB），边写边算 sha512。
    * opts: { url, file, sha512? , timeoutMs }
    */
@@ -676,11 +732,18 @@
       return Promise.resolve({ ok: false, reason: 'not-allowed' })
     }
     if (dl.active) { return Promise.resolve({ ok: false, reason: 'busy', state: dlSnapshot() }) }
+    // 安装进行中不接新下载：runInstaller 起的安装包还没跑完（含用户停在 UAC 对话框上
+    // 的时间）。此刻清扫会删掉 installer.nsh 判静默用的 `.self-update` 哨兵，让安装器
+    // 弹出原生向导。返回 busy 与「下载中」同一条 UI 文案。
+    if (installState.status === 'installing') {
+      return Promise.resolve({ ok: false, reason: 'busy', state: dlSnapshot() })
+    }
     var dest = String(o.file || '')
     if (!dest) { return Promise.resolve({ ok: false, reason: 'no-dest' }) }
     var part = dest + '.part'
     try {
       ensureDirSync(nodePath.dirname(dest))
+      sweepUpdateResidue(dest)
       if (existsSync(dest)) { nodeFs.unlinkSync(dest) }
       dlStream = nodeFs.createWriteStream(part)
     } catch (eDest) {
