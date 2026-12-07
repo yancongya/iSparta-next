@@ -215,13 +215,17 @@ node scripts/dev/check.js all                      # lint + pack + version + por
 > **先看这条**：`.\scripts\release.ps1` 报「参数列表中缺少参量」或输出乱码（如 `瑙﹀彂`）→ 脚本被 Windows PowerShell 5.1 按 ANSI(GBK) 读取导致解析失败，一个字都没执行（所以**不会**产生重复发版）。**`release.ps1` 必须保持 UTF-8 with BOM** —— 含中文的 `.ps1` 在 PS 5.1 下读不出正确编码，改文件时别把 BOM 抹掉；也可用 PowerShell 7 运行绕过。
 
 1. `gh run view <id> --repo yancongya/iSparta-next --log-failed`
-2. **Bump version** 失败 → 分支保护禁止 bot 直推，或版本/tag 冲突
+2. **Bump version** 失败 → 分支保护禁止 bot 直推，或版本/tag 冲突。**tag 被服务端拒绝**是一类独立故障：日志里 `f5afd33..d5bde4c HEAD -> master` 推送成功，紧跟一行 `! [remote rejected] vX.Y.Z -> vX.Y.Z (failed)`（没有规则说明，仓库 `rulesets` 为空、`branches/master/protection` 404、`git ls-remote` 也确认 tag 不存在）——属 GitHub 侧非预期拒绝，不是配置或文案问题。处置：`git pull --ff-only` 同步版本提交 → 本地 `git tag -a vX.Y.Z -m "Release vX.Y.Z" <版本提交>` 并以维护者身份 `git push origin refs/tags/vX.Y.Z`（v3.11.0 实测可推成功）→ 按本节末尾「版本提交已推上去、tag 未成功」的 `resume_version` 流程重跑，跳过重复 bump/commit/tag
 3. **Collect & rename assets** 失败 → 检查 `latest*.yml` / 安装包是否生成；收集脚本须用通配符，勿写死不存在的文件名
 4. **Build (win)** 失败报 `Error: spawn EBUSY` → 栈在 `NsisTarget.computeScriptAndSignUninstaller → execWine(installerPath)`：NSIS 编译完要执行刚生成的 exe 提取/签名卸载器，若该文件被并发占用即报此错。根因是 `nsis` 与 `portable` 两个 target 用了**同一个 `artifactName`**、并发写同一个 exe（v3.10.4 曾靠竞态运气成功，v3.10.5 才修）。核对 `electron-builder.yml`：必须有顶层 `portable.artifactName`（含 `-portable-`）与 NSIS 产物名分开；同时 `.github/workflows/release.yml` 的 `Collect & rename assets` 需保留 `*portable*` 文件名，不可一律改成 `win-x64.*`。这是一类**偶发竞态**，失败重跑也可能蒙混过关，别当成网络抖动忽略。
 5. **Build** 其他失败 → 本地 `npm run build:windows`；本机网络无法下载 NSIS 工具时可用本地缓存/ELECTRON_BUILDER_NSIS_DIR（CI 通常无此问题）
 6. **Publish** 失败 → tag 是否已推、Artifact 是否非空
 7. **dry-run 的 `Write macOS pkg update manifest` 报 `Missing macOS installer: ...isparta-next-<旧版本>-mac-x64.pkg`** → **假失败，不是构建坏了**：dry-run 不写回版本号，`package.json` 仍是旧版本（如 3.7.1），但产物已按 CI 算出的目标版本（如 3.7.2）命名；旧脚本按 `package.json` 读旧版本去找文件，两者对不上即报缺失。已修复为从 CI 传入的 `RELEASE_VERSION` 读目标版本（未传时回退读 `package.json`，兼容日常构建）。**识别特征**：报错里的版本号 = 发版前的旧版本号，且失败 step 是写 pkg 清单（其余构建 job 均 success）。遇到可直接进入正式发版，正式发版会写回版本、两边一致，不会触发此错。
-8. 错误 tag 需删除后再发：
+8. **网络抖动类失败**（不涉及代码，重跑即可）：
+   - `Install dependencies` 报 `npm error code ECONNRESET` / `network aborted` → `npm ci` 下载中断，`gh run rerun <id> --repo yancongya/iSparta-next --failed` 重跑失败作业；正式发版重跑**不会**重复 bump/commit/tag（`resume_version` 与既有 tag 会拦住）。
+   - `gh run watch` 中途报 `HTTP 502: failed to get jobs` / `failed to get jobs` → 只是 API 抖动，**不代表发版失败**；重新 `gh run watch`，或用 `gh run view <id> --json status,conclusion` 与 `gh release view vX.Y.Z` 判断真实结果。
+   - `Build (mac)` 长时间无日志后被 `cancelled` 且 `runner=none` → macOS runner 排队超时（注解会提示 arm64 容量受限），零步骤执行，`gh run rerun --failed` 即可。
+9. 错误 tag 需删除后再发：
 
 ```powershell
 git push origin :refs/tags/vX.Y.Z
