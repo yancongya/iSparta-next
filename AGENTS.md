@@ -128,9 +128,9 @@ node scripts\dev\check.js all                # lint + test + pack + version + ce
 | 提示 / 交互（4） | `detail-tip-blocks` · `estimate-tip-blocks` · `notice` · `ime-input` |
 | 设置 / 界面（7） | `gs-settings-ui` · `global-frame-rate` · `global-settings-write` · `preview-dev-panel` · `preview-glow-all` · `projectList-menu` · `whatsnew-layout` |
 | 引导（3） | `onboarding-alpha-welcome` · `onboarding-cep-fit` · `onboarding-host-gate` |
-| 宿主 / 桥 / 调试 / 工具链（8） | `bridge-path-surface` · `cep-bridge-sync`（两份桥源逐字节一致，防手抄漂移） · `clipboard-copy-script`（剪贴板复制脚本单一源，防桌面 / CEP 手抄漂移） · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `toolchain-integrity` |
+| 宿主 / 桥 / 调试 / 工具链（10） | `bridge-path-surface` · `cep-bridge-sync`（两份桥源逐字节一致，防手抄漂移） · `cep-scope-resolution`（CEP 安装作用域探测必须同时认 64 位与 (x86) Common Files，防桌面自检误判作用域后在用户级重新播种 → 双副本） · `clipboard-copy-script`（剪贴板复制脚本单一源，防桌面 / CEP 手抄漂移） · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `task-store-key`（任务列表 storage 键按宿主分：桌面 `iSparta-item` / CEP `iSparta-item-cep`，防桌面任务串台显示在 AE 面板） · `toolchain-integrity` |
 | 落地页（2） | `landing-demo-single-source` · `landing-hero` |
-| 发版 / 更新（7） | `release-bilingual` · `release-notes` · `release-notes-scope` · `updateCheck` · `update-cache-doc`（文档路径与实现一致，issue #5） · `update-receipt-cleanup`（安装器回执清理位置 + version.json 必须是合法 JSON） · `cep-updater-cleanup`（CEP 下载前清 `.part`/`.self-update` 残片 + 安装中拒下载） |
+| 发版 / 更新（10） | `release-bilingual` · `release-notes` · `release-notes-scope` · `updateCheck` · `update-cache-doc`（文档路径与实现一致，issue #5） · `update-receipt-cleanup`（安装器回执清理位置 + version.json 必须是合法 JSON） · `cep-updater-cleanup`（CEP 下载前清 `.part`/`.self-update` 残片 + 安装中拒下载） · `nsis-wizard`（目录和组件页、仅扩展安装选择回填） · `installation-entry`（设置入口打开安装包、取消和错误分支） · `mac-install-choices`（macOS 静默勾选和隔离目录内的 CEP 载荷替换） |
 | 测试基建（1） | `l1-suite`（入口 / CI / 文档覆盖 / 命名自检） |
 
 **真机脚本（不进 `npm test`：要端口 / GUI / 真实安装态）**

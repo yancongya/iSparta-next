@@ -55,16 +55,46 @@ function resolveUserExtParent (env, home) {
   return path.join(h, '.adobe', 'CEP', 'extensions')
 }
 
-/** 管理员安装时的 Common Files 落盘（仅当已存在本扩展时同步刷新） */
-function resolveCommonExtParent (env, commonFiles) {
+/**
+ * 管理员安装时的 Common Files 落盘候选（Windows 上同时存在 64 位与 (x86) 两处）。
+ *
+ * 为什么必须同时认两个：
+ *   - 安装器是 32 位 NSIS，$COMMONFILES = C:\Program Files (x86)\Common Files
+ *   - 桌面应用是 64 位 Electron，process.env.CommonProgramFiles = C:\Program Files\Common Files
+ * 只认一个 → 桌面自检找不到系统级副本 → 误判作用域为 user → 在用户级重新播种 →
+ * 双副本，AE 可能加载用户级那份（真机现象：安装器刚清完的用户级目录又冒出来，
+ * version.json 里 source=app-self-check、installedAt 正是安装后 2 秒）。
+ */
+function resolveCommonExtParentCandidates (env, commonFiles) {
   const e = env || process.env
-  const base = commonFiles || e.CommonProgramFiles || e.COMMONPROGRAMFILES
-  if (!base) return null
-  return path.join(base, 'Adobe', 'CEP', 'extensions')
+  const bases = []
+  const push = (b) => { if (b && bases.indexOf(b) < 0) bases.push(b) }
+  push(commonFiles)
+  push(e.CommonProgramFiles)
+  push(e.COMMONPROGRAMFILES)
+  push(e['CommonProgramFiles(x86)'])
+  push(e['COMMONPROGRAMFILES(X86)'])
+  if (process.platform === 'win32') push('C:\\Program Files (x86)\\Common Files')
+  return bases.map((b) => path.join(b, 'Adobe', 'CEP', 'extensions'))
 }
 
 /**
- * 判定当前安装作用域：系统级（Common Files 副本存在且认领）或用户级。
+ * 选出「真的有本扩展且被认领」的那个 Common Files 父目录。
+ * 都认不出来时返回第一个候选（保持旧行为：找不到就当没有系统级安装）。
+ */
+function resolveCommonExtParent (env, commonFiles) {
+  const cands = resolveCommonExtParentCandidates(env, commonFiles)
+  for (const p of cands) {
+    try {
+      const dest = path.join(p, EXT_ID)
+      if (fs.existsSync(dest) && isOwnedExtDir(dest)) return p
+    } catch (e) { /* ignore */ }
+  }
+  return cands.length ? cands[0] : null
+}
+
+/**
+ * 判定当前安装作用域：系统级（任一 Common Files 副本存在且认领）或用户级。
  * 与 NSIS installer.nsh::ispartaResolveScope / customInit 的探测口径一致：
  * mac / 无 CommonProgramFiles 环境无系统级概念，一律用户级。
  * @returns {'all'|'user'}
@@ -73,14 +103,11 @@ function resolveInstallScope (opts) {
   const o = opts || {}
   const e = o.env || process.env
   if (process.platform !== 'win32') return 'user'
-  const commonParent = resolveCommonExtParent(e, o.commonFiles)
-  if (commonParent) {
-    const commonDest = path.join(commonParent, EXT_ID)
+  for (const p of resolveCommonExtParentCandidates(e, o.commonFiles)) {
     try {
-      if (fs.existsSync(commonDest) && isOwnedExtDir(commonDest)) {
-        return 'all'
-      }
-    } catch (e) { /* 探测失败按用户级兜底 */ }
+      const dest = path.join(p, EXT_ID)
+      if (fs.existsSync(dest) && isOwnedExtDir(dest)) return 'all'
+    } catch (e) { /* 探测失败就试下一个候选 */ }
   }
   return 'user'
 }
@@ -151,10 +178,14 @@ function ensureCepExtension (opts) {
       tryRemoveOwnedExtDir(path.join(userParent, EXT_ID))
     }
   } else {
-    // 用户级：仅维护当前用户，并尽力清掉残留的系统级副本（需管理员令牌，否则跳过）
-    if (userParent) targets.push({ parent: userParent, kind: 'user' })
-    if (commonParent) {
-      tryRemoveOwnedExtDir(path.join(commonParent, EXT_ID))
+    // 自检只刷新现有 CEP。安装器未选扩展时，打开桌面也不应新建副本。
+    const userDest = userParent && path.join(userParent, EXT_ID)
+    if (userDest && fs.existsSync(userDest) && isOwnedExtDir(userDest)) {
+      targets.push({ parent: userParent, kind: 'user' })
+    }
+    // 所有候选都要清：只清一个的话，另一个 Common Files 里的残留副本会留下
+    for (const p of resolveCommonExtParentCandidates(o.env, o.commonFiles)) {
+      tryRemoveOwnedExtDir(path.join(p, EXT_ID))
     }
   }
 
@@ -170,7 +201,7 @@ function ensureCepExtension (opts) {
   }
 
   let refreshed = false
-  let reason = 'in-sync'
+  let reason = targets.length ? 'in-sync' : 'not-installed'
   let lastDest = ''
   let lastVer = ''
 
@@ -214,5 +245,6 @@ module.exports = {
   resolvePayloadDir,
   resolveUserExtParent,
   resolveCommonExtParent,
+  resolveCommonExtParentCandidates,
   ensureCepExtension
 }

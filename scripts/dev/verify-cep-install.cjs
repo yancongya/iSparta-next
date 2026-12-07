@@ -12,9 +12,13 @@
  *   ④ 面板内热更新  ID=io.github.isparta-next     common + 删 user        source=nsis（安装器回执）
  *
  * 已知隐患（本脚本会提示）：
- *   - 桌面自刷新 background.js / cepSync.js 只认 64 位 CommonProgramFiles，
- *     真机 CEP 在 (x86)，会误判作用域并在 user 重新播种 → 双副本；
  *   - NSIS 写 version.json 时 payload 路径反斜杠未转义 → JSON.parse 失败 → CEP 读成空版本。
+ *
+ * 已修（2026-12-06）：桌面自刷新原先只认 64 位 CommonProgramFiles，而安装器（32 位 NSIS）
+ *   把扩展装在 (x86) → 桌面自检找不到系统级副本 → 误判作用域为 user → 在用户级重新播种
+ *   → 双副本（被删副本 version.json 里 source=app-self-check）。现改为同时探测两个 Common
+ *   Files 并优先认领真正存在本扩展的那个，见 src/util/cepSync.js::resolveCommonExtParentCandidates
+ *   与守卫 scripts/cep-scope-resolution.l1.js。
  *
  * 输出 PASS/WARN/FAIL 清单 + 情况判定 + 结论；退出码 0=健康，1=发现问题。
  */
