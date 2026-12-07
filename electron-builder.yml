@@ -36,8 +36,14 @@ win:
         - x64
   icon: ./public/icons/icon.ico
 nsis:
-  # 固定全机安装桌面版；仅在检测到 AE 时同步安装 CEP。
-  # oneClick:true 直接安装；perMachine:true = 安装范围固定「所有用户」：
+  # 全机安装桌面版；检测到 AE 时同步安装 CEP。
+  # oneClick:false = 向导式安装器（assistedInstaller.nsh 模板）：
+  #  · allowToChangeInstallationDirectory 打开「选择安装位置」页（MUI_PAGE_DIRECTORY），
+  #    用户可自选安装目录；默认为 C:\Program Files\iSparta-next
+  #  · 目录页在升级时被 skipPageIfUpdated 跳过（--updated 参数），沿用上次的目录，
+  #    不会因为多出一个可交互页而卡住自动更新
+  #  · 静默（/S）时所有页面自动跳过：探针实测自定义页 pre 回调不会被调用
+  # perMachine:true = 安装范围固定「所有用户」：
   #  · 模板自动下发 RequestExecutionLevel admin —— 安装器一启动就弹 UAC，
   #    用户授权后进程持有管理员令牌，才能写 Program Files / Common Files
   #  · initMultiUser 无条件置 $installMode="all"（/S 静默也一样，先于 customInit）
@@ -49,11 +55,16 @@ nsis:
   #    旧 per-user 副本（%LOCALAPPDATA%\Programs + HKCU 登记）被自动清除，
   #    全机只保留一份安装目录
   # 代价：每次安装/更新都会弹一次 UAC 授权（预期行为）。
-  oneClick: true
+  oneClick: false
+  installerLanguages:
+    - en_US
+    - zh_CN
+    - zh_TW
   perMachine: true
   # NSIS 6010「函数未引用」是宏内 Call 的误报，会零化代码；关掉 warning-as-error
   warningsAsErrors: false
-  allowToChangeInstallationDirectory: false
+  # 「选择安装位置」页：oneClick:false 时才生效（oneClick:true 会被 builder 判为非法配置）
+  allowToChangeInstallationDirectory: true
   # 首次安装完成后启动应用
   runAfterFinish: true
   # 开始菜单 / 卸载项显示名；安装目录随 package.json name= isparta-next
