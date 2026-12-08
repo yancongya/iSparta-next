@@ -1553,6 +1553,8 @@
       if (!t) return;
       // GitHub Release 正文的 <details>/<summary> 是折叠壳，不是更新条目
       if (/^<\/?(details|summary)\b/i.test(t)) return;
+      // HTML 注释（<!-- RELEASE_SCOPE: N --> / EN 段标记）是元数据，不该算成条目
+      if (/^<!--/.test(t)) return;
       if (/^#{1,6}\s/.test(t)) {
         // 词表对齐 release-notes 实际标题（新增/修复/体验优化/合规说明），
         // 兼容旧写法（功能/Features/文档/Docs）。此前只认「功能/文档」，
