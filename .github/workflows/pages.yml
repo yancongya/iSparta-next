@@ -45,6 +45,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          # /dev/ 的开发统计要跑 git rev-list / git tag；浅克隆会把提交数算成 1、版本数算成 0
+          fetch-depth: 0
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -64,6 +67,14 @@ jobs:
 
       - name: Sync screenshots
         run: node scripts/sync-screenshots.js
+
+      # /dev/ 看板的提交数 / 版本数 / feat·fix 数来自 stats.json（不入库，随发版变化）。
+      # 部署前用完整历史重算，否则页面永远停在 HTML 里那份静态快照。
+      - name: Generate /dev/ stats
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/generate-dev-stats.js
 
       # 烘焙最新 Release 到 index.html 静态兜底值 + sitemap lastmod。
       # 用 GITHUB_TOKEN 认证（不受匿名 60 次/小时限流）；失败不阻塞部署（运行时仍有实时 API + 缓存兜底）。

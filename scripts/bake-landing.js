@@ -110,6 +110,26 @@ function formatDate (iso) {
   return y + '-' + m + '-' + day
 }
 
+function bakeDevFallbacks (latest) {
+  const file = path.join(LANDING, 'dev', 'index.html')
+  if (!fs.existsSync(file)) { return }
+  const tag = (latest.tag || '').trim()
+  if (!tag) { return }
+  let html = fs.readFileSync(file, 'utf8')
+  // /dev/ 的下载按钮文案由 dev.js 按语言拼（含版本号），静态兜底只留中文 + data-tag；
+  // 部署时把版本号烘进 data-tag，避免 JS 拿不到 stats.json 时一直停在旧版本。
+  html = html.replace(
+    /(<a\b[^>]*\bid="dev-dl-latest"[^>]*\bdata-tag=")[^"]*(")/,
+    function (all, open, close) { return open + tag + close }
+  )
+  html = html.replace(
+    /(<a\b[^>]*\bid="dev-dl-latest"[^>]*>)[^<]*(<\/a>)/,
+    function (all, open, close) { return open + '下载最新版本 ' + tag + close }
+  )
+  fs.writeFileSync(file, html, 'utf8')
+  console.log('dev/index.html fallback:', tag)
+}
+
 function bakeHtmlFallbacks (latest) {
   if (!fs.existsSync(INDEX)) { return }
   let html = fs.readFileSync(INDEX, 'utf8')
@@ -169,6 +189,7 @@ async function main () {
   console.log('wrote', OUT_JSON, 'count=', releases.length)
   if (releases[0]) {
     bakeHtmlFallbacks(releases[0])
+    bakeDevFallbacks(releases[0])
     bakeSitemap(releases[0].publishedAt)
   }
 }

@@ -12,12 +12,59 @@
     return firstDate.replace(/-/g, '.');
   }
 
-  function formatDuration(firstDate, lastDate) {
-    if (!firstDate) return isEn() ? 'Active' : '持续演进';
-    const start = new Date(firstDate);
-    const end = lastDate ? new Date(lastDate) : new Date();
-    const days = Math.max(1, Math.round((end - start) / 86400000));
-    return isEn() ? `${days} days` : `已迭代 ${days} 天`;
+  const START_FALLBACK = '2026-09-10';
+
+  /** 文案统一走 i18n 词表（含 {days} / {tag} 占位）；词表未就绪时退回中文兜底。 */
+  function t(key, fallback) {
+    const api = window.LandingI18n;
+    const value = api && typeof api.t === 'function' ? api.t(key) : null;
+    return value == null ? fallback : value;
+  }
+
+  function periodStart() {
+    const el = document.getElementById('stat-period-note');
+    return (
+      (cachedStats && cachedStats.firstCommitDate) ||
+      (el && el.getAttribute('data-start')) ||
+      START_FALLBACK
+    );
+  }
+
+  /** 开发周期算「起始日 → 今天」：项目仍在推进，不该停在最后一次提交那天。 */
+  function periodDays() {
+    const start = new Date(periodStart());
+    if (Number.isNaN(start.getTime())) return 0;
+    return Math.max(1, Math.round((Date.now() - start.getTime()) / 86400000));
+  }
+
+  function periodNoteText(days) {
+    return t('dev.sPeriodNote', '持续了 {days} 天').replace('{days}', String(days));
+  }
+
+  function renderPeriodNote(animate) {
+    const el = document.getElementById('stat-period-note');
+    if (!el) return;
+    const days = periodDays();
+    if (animate === false || !days) el.textContent = periodNoteText(days);
+    else animateNumber(el, days, periodNoteText);
+    bindStatHover(el, periodDays, periodNoteText);
+  }
+
+  function latestTag() {
+    if (cachedStats) {
+      if (cachedStats.latestTag) return cachedStats.latestTag;
+      if (cachedStats.version) return 'v' + String(cachedStats.version).replace(/^v/i, '');
+    }
+    const btn = document.getElementById('dev-dl-latest');
+    return (btn && btn.getAttribute('data-tag')) || '';
+  }
+
+  function renderDownloadButton() {
+    const btn = document.getElementById('dev-dl-latest');
+    if (!btn) return;
+    btn.textContent = t('dev.dlLatest', '下载最新版本 {tag}')
+      .replace('{tag}', latestTag())
+      .trim();
   }
 
   function animateNumber(el, target, formatter) {
@@ -59,7 +106,9 @@
 
   function renderStats(data) {
     if (!data) return;
-    const tag = data.latestTag || `v${data.version || '3.10.5'}`;
+    const tag =
+      data.latestTag ||
+      (data.version ? 'v' + String(data.version).replace(/^v/i, '') : latestTag());
 
     const periodEl = document.getElementById('stat-period');
     if (periodEl) periodEl.textContent = formatStartDate(data.firstCommitDate);
@@ -82,22 +131,8 @@
     bindStatHover(featEl, () => Number(cachedStats && cachedStats.featCount) || 0);
     bindStatHover(fixEl, () => Number(cachedStats && cachedStats.fixCount) || 0);
 
-    const noteEl = document.getElementById('stat-period-note');
-    if (noteEl && data.firstCommitDate) {
-      const start = new Date(data.firstCommitDate);
-      const end = data.lastCommitDate ? new Date(data.lastCommitDate) : new Date();
-      const days = Math.max(1, Math.round((end - start) / 86400000));
-      const fmtDays = (v) => (isEn() ? `${v} days` : `已迭代 ${v} 天`);
-      animateNumber(noteEl, days, fmtDays);
-      bindStatHover(noteEl, () => days, fmtDays);
-    } else if (noteEl) {
-      noteEl.textContent = formatDuration(data.firstCommitDate, data.lastCommitDate);
-    }
-
-    const dlBtn = document.getElementById('dev-dl-latest');
-    if (dlBtn) {
-      dlBtn.textContent = isEn() ? `Download ${tag}` : `下载最新版本 ${tag}`;
-    }
+    renderPeriodNote();
+    renderDownloadButton();
   }
 
   async function loadStats() {
@@ -113,7 +148,10 @@
 
   if ('MutationObserver' in window) {
     new MutationObserver(() => {
-      if (cachedStats) renderStats(cachedStats);
+      renderStats(cachedStats);
+      // 语言切换时这两处文案是 JS 拼的（含天数 / 版本号），i18n 重写不到，必须自己重算。
+      renderPeriodNote(false);
+      renderDownloadButton();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
 
@@ -294,6 +332,8 @@
     });
   }
 
+  renderPeriodNote();
+  renderDownloadButton();
   loadStats();
   setupHandDrawReveal();
   setupDemoModal();
