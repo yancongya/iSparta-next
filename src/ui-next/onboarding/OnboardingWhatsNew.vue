@@ -193,14 +193,33 @@ export default {
 .own--cep {
   padding: 6px;
 }
-/* CEP 面板内上下也铺满：卡片撑满可用高度，主按钮沉底；
-   .own 已 inset:0 + padding:6px，所以 height:100% 即 calc(100vh - 12px) */
+/* CEP 面板内上下也铺满，但**不写死 height:100%**：内容多时卡片会撑出可视区，
+   底部主按钮被面板边缘裁掉（AE 面板常只有 400 出头高，实测 6 条摘要即溢出）。
+   改成 max-height 封顶 + 卡片纵向 flex：内容少时保持自然高度居中，内容多时
+   卡片最多到可视区，溢出的部分交给下面的列表滚动。 */
 .own--cep .own-card {
   max-width: none;
-  height: 100%;
+  max-height: 100%;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+}
+/* 标题与副标题不参与压缩，保证滚动的只有列表 */
+.own--cep .own-head,
+.own--cep .own-sub {
+  flex: 0 0 auto;
+}
+/* 摘要列表是唯一可伸缩区域：面板不够高时只在这里滚动，
+   标题 / 副标题 / 主按钮始终留在可视区内 */
+.own--cep .own-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .own--cep .own-cta {
   margin-top: auto;
+  flex: 0 0 auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
