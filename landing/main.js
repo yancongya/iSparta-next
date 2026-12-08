@@ -1676,7 +1676,15 @@
 
   function RelPane(rel) {
     var pane = document.createElement("div");
-    var sections = parseNotesSections(pickLangNotes(rel.notes));
+    // 条目（pills）按界面语言取：中文取整篇正文，英文只取 RELEASE_EN 摘要段。
+    var pillSections = parseNotesSections(pickLangNotes(rel.notes));
+    // 统计格与语言无关：英文摘要段只有「## Update to …」+ 3–6 条摘要，没有
+    // 「### Features / Fixes / Docs」这类分组标题，解析后条目全落在 other，
+    // 三个计数恒为 0（英文模式整屏 0 的根因）。摘要段解析不出分类时回退整篇正文 ——
+    // 同一次发版的中文正文按 ### 新增 / ### 修复 / ### 文档 分组，条数不随语言变化。
+    var statSections = (pillSections.feat.length || pillSections.fix.length || pillSections.docs.length)
+      ? pillSections
+      : parseNotesSections(rel.notes);
 
     var head = document.createElement("header");
     head.className = "rel-pane__head";
@@ -1711,12 +1719,12 @@
 
     var stats = document.createElement("div");
     stats.className = "rel-stats";
-    stats.appendChild(RelStat("feat", tRel("rel.feat", "功能"), sections.feat.length));
-    stats.appendChild(RelStat("fix", tRel("rel.fix", "修复"), sections.fix.length));
-    stats.appendChild(RelStat("docs", tRel("rel.docs", "文档"), sections.docs.length));
+    stats.appendChild(RelStat("feat", tRel("rel.feat", "功能"), statSections.feat.length));
+    stats.appendChild(RelStat("fix", tRel("rel.fix", "修复"), statSections.fix.length));
+    stats.appendChild(RelStat("docs", tRel("rel.docs", "文档"), statSections.docs.length));
     pane.appendChild(stats);
 
-    var pillsData = pickPills(sections);
+    var pillsData = pickPills(pillSections);
     if (pillsData.length) {
       var ul = document.createElement("ul");
       ul.className = "rel-pills";
