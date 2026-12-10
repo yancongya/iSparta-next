@@ -577,6 +577,93 @@ html.is-cep {
     flex-wrap: nowrap;
   }
 
+  // 关于 pane：控件都很小（版本号 / 一个按钮 / 一个开关 / 一段状态文字），
+  // 沿用上面的 stack 会变成「每个字段两行」，一屏只放得下三四项。
+  // 这里恢复「左标签 / 右控件」单行，控件统一右缘对齐；放不下时整组换行
+  // （flex-wrap），不会把按钮压到内容宽以下再被自己的 overflow 裁掉。
+  .gs-dialog .gs-pane--about .gs-pair__cell {
+    flex-direction: row;
+    flex-wrap: wrap;
+    row-gap: var(--is-s-1);
+  }
+
+  .gs-dialog .gs-pane--about .gs-pair__label {
+    max-width: 48%;
+  }
+
+  .gs-dialog .gs-pane--about .gs-pair__ctrl {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    // 极窄面板下让「版本号 + 更新日志」整组换到下一行，而不是组内按钮单独折行；
+    // min-content 阻止 ctrl 被压到内容宽以下（.is-btn 自带 overflow:hidden 会裁字）。
+    min-width: min-content;
+  }
+
+  .gs-dialog .gs-pane--about .gs-pair__ctrl > .is-btn {
+    flex: none;
+  }
+
+  .gs-dialog .gs-pane--about .is-form-item {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .gs-dialog .gs-pane--about .is-form-item__label {
+    width: auto;
+    flex: 0 1 auto;
+    max-width: 48%;
+  }
+
+  .gs-dialog .gs-pane--about .is-form-item__body {
+    width: auto;
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  // 隐私说明移出开关行后独占一行；与下面的「此处只做检查…」保持同一节奏
+  .gs-dialog .gs-pane--about .gs-hint--about {
+    padding-left: 0;
+  }
+
+  // 压缩 tab：模式（两段）、压缩质量（80px 数字框）、抖动（80px 数字框）与
+  // 「开启压缩」（checkbox + info）都是窄控件，套通用 stack 会变成「每个字段两行」，
+  // 一屏只放得下两三项。只对这几项恢复「左标签 / 右控件」单行，控件右缘对齐；
+  // 帧率 / 循环次数 / 默认输出格式这类真正需要整宽的行仍走上面的 stack。
+  .gs-dialog .gs-pair--compress .gs-pair__cell {
+    flex-direction: row;
+    flex-wrap: wrap;
+    row-gap: var(--is-s-1);
+  }
+
+  .gs-dialog .gs-pair--compress .gs-pair__label {
+    max-width: 48%;
+  }
+
+  .gs-dialog .gs-pair--compress .gs-pair__ctrl {
+    // 极窄时让整组控件换到下一行，而不是组内输入框/图标各自折行；
+    // min-content 阻止 ctrl 被压到内容宽以下。
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    min-width: min-content;
+  }
+
+  .gs-dialog .gs-item--inline {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .gs-dialog .gs-item--inline .is-form-item__label {
+    width: auto;
+    flex: 0 1 auto;
+    max-width: 48%;
+  }
+
+  .gs-dialog .gs-item--inline .is-form-item__body {
+    width: auto;
+    flex: 1;
+    justify-content: flex-end;
+  }
+
   // 外层遮罩容器收紧 padding——与 log-dialog 同法，否则左右被 --is-s-6 卡住
   .is-dialog.gs-dialog {
     padding: 6px;

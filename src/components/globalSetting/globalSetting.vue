@@ -141,7 +141,7 @@
           <em class="hint">{{ $t('loopTips') }}</em>
         </is-form-item>
         <!-- 压缩总开关：关=保真（保留源 32-bit，仅 apngopt 无损），压缩链路整体置灰 -->
-        <is-form-item :label="$t('compressionEnable')">
+        <is-form-item class="gs-item--inline" :label="$t('compressionEnable')">
           <is-checkbox v-model="compressionEnabled">{{ $t('enable') }}</is-checkbox>
           <button type="button" class="is-info" :aria-label="$t('compressionEnable')" v-tip="$t('compressionEnableTip')">
             <is-icon name="info" size="sm" />
@@ -150,7 +150,7 @@
         <p v-if="!compressionEnabled" class="gs-hint gs-preserve-note">
           <is-icon name="info" size="sm" /> {{ $t('preserveBitDepthNote') }}
         </p>
-        <div class="gs-pair" :class="{ 'is-compression-off': !compressionEnabled }">
+        <div class="gs-pair gs-pair--compress" :class="{ 'is-compression-off': !compressionEnabled }">
           <div class="gs-pair__cell">
             <span class="gs-pair__label">
               {{ $t('paletteMode') }}
@@ -361,7 +361,7 @@
         </div><!-- /输出 -->
 
         <!-- 关于 -->
-        <div v-show="gsAllInOne || activeTab === 'about'" class="gs-pane">
+        <div v-show="gsAllInOne || activeTab === 'about'" class="gs-pane gs-pane--about">
 
         <!-- 关于 / 更新检查：应用级信息，不放在任务输出设置面板 -->
         <div class="gs-pair gs-pair--about">
@@ -384,8 +384,10 @@
         <p class="gs-update-status" :class="'gs-update-status--' + updateStatus.tone">{{ updateStatus.text }}</p>
         <is-form-item :label="$t('updateAutoCheck')">
           <is-switch v-model="updateEnabled" />
-          <em class="hint">{{ $t('updatePrivacyTip') }}</em>
         </is-form-item>
+        <!-- 隐私说明独占一行：留在开关右侧会在窄面板下被压成三四行窄柱，
+             与「标签 / 开关」同一行反而更长。单独成行后两端都按整宽阅读。 -->
+        <p class="gs-hint gs-hint--about">{{ $t('updatePrivacyTip') }}</p>
         <!-- 设置面板只负责「检查」：下载进度与「立即更新 / 重启」统一交给更新弹窗
              （IsUpdateDialog）承载，桌面与 CEP 完全一致的同一套更新 UI，
              不再在这里重复展示进度（否则检查时会与弹窗同时「进行」）。 -->

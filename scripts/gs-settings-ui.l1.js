@@ -98,6 +98,23 @@ function run () {
   const oldFocusRule = '&:focus, &:focus-visible { outline: none; box-shadow: var(--is-focus); }'
   ok('负向对照：旧 focus box-shadow 写法无法通过「无焦点环」断言', hasFocusRing(oldFocusRule), oldFocusRule)
 
+  // ---- G) CEP 窄面板：压缩 tab 的窄控件不必「一项两行」 ----
+  // 通用 CEP stack 是为语言/外观这类分段控件与整宽文案准备的；压缩 tab 的
+  // 模式（两段）、压缩质量/抖动（80px 数字框）、开启压缩（checkbox）都是窄控件，
+  // 统一 stack 会把整页撑成一列长条。这里断言它们被单独收回「左标签 / 右控件」。
+  ok('压缩 tab 的模式/质量/抖动组带 gs-pair--compress', /class="gs-pair gs-pair--compress"/.test(gs))
+  ok('压缩总开关注入 gs-item--inline', /<is-form-item class="gs-item--inline" :label="\$t\('compressionEnable'\)"/.test(gs))
+  ok('CEP 通用 stack 仍在（其余整宽字段不受影响）',
+    /\.gs-dialog \.is-form-item\s*\{\s*flex-direction:\s*column/.test(gsc))
+  ok('CEP 压缩组恢复单行（cell row）',
+    /\.gs-dialog \.gs-pair--compress \.gs-pair__cell\s*\{\s*flex-direction:\s*row/.test(gsc))
+  ok('CEP 压缩组控件右缘对齐',
+    /\.gs-dialog \.gs-pair--compress \.gs-pair__ctrl\s*\{[\s\S]{0,200}justify-content:\s*flex-end/.test(gsc))
+  ok('CEP 压缩总开关恢复单行',
+    /\.gs-dialog \.gs-item--inline\s*\{\s*flex-direction:\s*row/.test(gsc))
+  ok('负向对照：去掉 gs-pair--compress 类则标记断言变红',
+    !/class="gs-pair gs-pair--compress"/.test(gs.replace('gs-pair gs-pair--compress', 'gs-pair')))
+
   console.log('\n[gs-settings-ui] ' + passed + ' passed, ' + failed + ' failed')
   if (failed) process.exitCode = 1
 }
