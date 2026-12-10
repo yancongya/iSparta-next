@@ -11,6 +11,7 @@ import { buildInitialOutputName } from '../util/tokenizeName'
 import { existingOutputFilesOf } from '../util/task-output'
 import { applyGlobalCompressionPatch } from '../util/globalPrefs'
 import { classifyOutputConflicts, planSourceRename, allOutputTargets, planCrossItemRename } from '../util/outputConflict'
+import { taskMatchesFilter, selectAllIndexes } from '../util/task-filter'
 import appLog from '../ui-next/log'
 import notice from '../ui-next/notice'
 import i18n from '../i18n'
@@ -134,7 +135,9 @@ const defaultState = {
 // state
 var state = {
   items: [],
-  locked: false
+  locked: false,
+  // 任务列表搜索词（CEP 过滤条）；只影响列表显示与「全选」范围，不落盘。
+  filterKeyword: ''
 }
 
 /**
@@ -656,6 +659,9 @@ const mutations = {
     })
     persistItems()
   },
+  [types.SET_ITEM_FILTER](state, keyword) {
+    state.filterKeyword = String(keyword == null ? '' : keyword)
+  },
   [types.SET_LOCK](state, boolean) {
     state.locked = boolean
   }
@@ -1073,7 +1079,17 @@ const actions = {
     context.commit('MULTI_SELECT', index)
   },
   allSelect(context) {
+    // 过滤中「全选」只选当前可见项：列表已隐藏的任务不参与，否则双击空白 /
+    // 底栏全选 / Ctrl+A 会把搜索结果之外的条目一起选中（用户以为过滤失效）。
+    var indexes = selectAllIndexes(context.state.items, context.state.filterKeyword)
+    if (indexes) {
+      context.commit('ITEMS_SET_SELECTED', indexes)
+      return
+    }
     context.commit('ALL_SELECTED')
+  },
+  setItemFilter(context, keyword) {
+    context.commit('SET_ITEM_FILTER', keyword)
   },
   /** 框选：按索引集合覆盖选中态 */
   setMultiSelected(context, indexes) {
@@ -1092,6 +1108,13 @@ const getters = {
   // 获取items
   getterItems() {
     return state.items
+  },
+  // 任务列表搜索过滤后的 items（「全选」与列表渲染共用同一判定）
+  getterVisibleItems() {
+    var keyword = String(state.filterKeyword || '').trim()
+    return keyword
+      ? state.items.filter(function (item) { return taskMatchesFilter(item, keyword) })
+      : state.items
   },
   // 获取锁的状态
   getterLocked() {

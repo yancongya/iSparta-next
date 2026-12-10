@@ -202,10 +202,9 @@
             <!-- 状态点靠左；按钮组始终贴右，避免有无状态时左右跳动 -->
             <div v-if="showMeta(project)" class="meta">
               <span class="status" :class="'is-' + stateOf(project.process)">
-                <is-pacman
+                <is-brand-loader
                   v-if="stateOf(project.process) === 'running'"
                   size="xs"
-                  :dot-count="2"
                   :label="$t('statRunning')"
                 />
                 <is-icon v-else :name="statusIcon(project.process)" size="sm" />
@@ -285,7 +284,7 @@ import { buildTitleTipBlocks, buildBadgeTipBlocks, buildOutputSizeTipBlocks } fr
 import rightMenu from './menu'
 import DelayDialog from '../delayDialog/index.vue'
 import CompareDialog from '../compareDialog/index.vue'
-import IsPacman from '../../ui-next/components/IsPacman.vue'
+import IsBrandLoader from '../../ui-next/components/IsBrandLoader.vue'
 import { f as fsOperate } from '../drag/file.js'
 import { naturalSort } from '../../util/sort'
 import notice from '../../ui-next/notice'
@@ -359,7 +358,7 @@ export default {
   components: {
     'dialay-dialog': DelayDialog,
     'compare-dialog': CompareDialog,
-    'is-pacman': IsPacman
+    'is-brand-loader': IsBrandLoader
   },
   data () {
     return {
@@ -370,7 +369,7 @@ export default {
       thumbCache: {},
       hoverIdx: -1,
       // 过滤条：搜索 + 帧率/帧数排序（对齐合成树）
-      filterKeyword: '',
+      // 搜索词放 store：列表渲染与「全选」共用同一判定，过滤后全选只选可见项
       sortKey: '',
       sortDir: 1,
       hoverFrame: 0,
@@ -498,30 +497,29 @@ export default {
     isMultiItems () {
       return this.selectedList.length > 1
     },
-    itemCount () {
-      return (this.$store.getters.getterItems || []).length
-    },
     selectedCount () {
       return this.selectedList.length
     },
     allChecked () {
-      return this.itemCount > 0 && this.selectedCount === this.itemCount
+      var list = this.projectList
+      return list.length > 0 && list.every(function (it) { return !!(it && it.isSelected) })
     },
     indeterminate () {
-      return this.selectedCount > 0 && this.selectedCount < this.itemCount
+      var list = this.projectList
+      return list.some(function (it) { return !!(it && it.isSelected) }) && !this.allChecked
+    },
+    filterKeyword: {
+      get () {
+        return this.$store.state.filterKeyword || ''
+      },
+      set (value) {
+        this.$store.dispatch('setItemFilter', value)
+      }
     },
     projectList () {
-      var items = this.storeItems || []
+      // 过滤判定在 store getter 里（与「全选」同源），这里只负责排序
+      var items = this.$store.getters.getterVisibleItems || []
       var isCompLike = hostAdapter && (hostAdapter.supportsCompImport || hostAdapter.kind === 'cep')
-      // 搜索过滤：名称 / 输出名
-      var kw = String(this.filterKeyword || '').trim().toLowerCase()
-      if (kw) {
-        items = items.filter(function (it) {
-          var b = (it && it.basic) || {}
-          var name = String(b.compName || b.name || b.outputName || '')
-          return name.toLowerCase().indexOf(kw) > -1
-        })
-      }
       // CEP 合成：与合成树「默认可排序态」一致（sortKey 空 = index → 名称）
       if (!isCompLike) {
         return items

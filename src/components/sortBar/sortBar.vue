@@ -25,7 +25,7 @@
         <is-icon name="x-circle" size="sm" /><is-number-tween :value="failCount" />
       </span>
       <span v-if="runningCount" class="bar-stat is-running" :title="$t('statRunning')">
-        <is-pacman size="xs" :dot-count="2" :label="$t('statRunning')" /><is-number-tween :value="runningCount" />
+        <is-brand-loader size="xs" :label="$t('statRunning')" /><is-number-tween :value="runningCount" />
       </span>
     </span>
 
@@ -90,13 +90,13 @@
 
 <script>
 import confetti from '../../ui-next/confetti'
-import IsPacman from '../../ui-next/components/IsPacman.vue'
+import IsBrandLoader from '../../ui-next/components/IsBrandLoader.vue'
 import processor from '../../util/processor'
 import notice from '../../ui-next/notice'
 import hostAdapter from '../../util/host-env'
 
 export default {
-  components: { 'is-pacman': IsPacman },
+  components: { 'is-brand-loader': IsBrandLoader },
   data () {
     return {
       pressed: '',
@@ -109,6 +109,11 @@ export default {
     },
     items () {
       return this.$store.getters.getterItems
+    },
+    // 搜索过滤后「全选」只作用于可见项；底栏勾选态也必须按可见项算，
+    // 否则过滤时全选完全部可见项，复选框仍显示为未全选。
+    visibleItems () {
+      return this.$store.getters.getterVisibleItems || this.items
     },
     itemCount () {
       return this.items.length
@@ -134,10 +139,10 @@ export default {
       return this.isConverting ? this.$t('startConvert') : this.$t('start')
     },
     allChecked () {
-      return this.itemCount > 0 && this.selectedCount === this.itemCount
+      return this.visibleItems.length > 0 && this.visibleItems.every(function (it) { return !!(it && it.isSelected) })
     },
     indeterminate () {
-      return this.selectedCount > 0 && this.selectedCount < this.itemCount
+      return this.visibleItems.some(function (it) { return !!(it && it.isSelected) }) && !this.allChecked
     },
     doneCount () {
       return this.countBy(1)

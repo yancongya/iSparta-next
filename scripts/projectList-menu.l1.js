@@ -84,6 +84,77 @@ async function main () {
     const loc = fs.readFileSync(path.join(__dirname, '../src/locales/' + f + '.js'), 'utf8')
     assert(/"openFile"/.test(loc) && /"importImageFilter"/.test(loc) && /"statePending"/.test(loc) && /"openFolderHint"/.test(loc), f + ' 缺 UI 文案 key')
   }
+  // 搜索过滤下的「全选」：双击空白 / 底栏全选 / Ctrl+A 只能选中当前可见任务。
+  // 判定与列表渲染共用 src/util/task-filter.js（单一真相源），这里做行为级回归。
+  const filterSrc = fs.readFileSync(path.join(__dirname, '../src/util/task-filter.js'), 'utf8')
+    .replace(/^export /gm, '')
+  const filterContext = {}
+  vm.runInNewContext(
+    filterSrc + '\n;globalThis.filterApi = { taskMatchesFilter, taskIndexesMatching, selectAllIndexes }',
+    filterContext,
+    { filename: 'task-filter.js' }
+  )
+  const { selectAllIndexes } = filterContext.filterApi
+  const tasks = [
+    { basic: { compName: '主视觉_Banner_1920x1080' } },
+    { basic: { name: 'Loading_循环动效' } },
+    { basic: { outputName: 'UI_图标序列' } },
+    { basic: { compName: '转场_粒子' } },
+    {}
+  ]
+  // vm 里创建的数组原型属于另一个 realm，先转成本 realm 数组再比较
+  const sel = function (kw) {
+    const r = selectAllIndexes(tasks, kw)
+    return r === null ? null : Array.from(r)
+  }
+  assert.deepStrictEqual(sel(''), null, '无过滤词须返回 null（走 ALL_SELECTED）')
+  assert.deepStrictEqual(sel('   '), null, '空白过滤词等同于无过滤')
+  assert.deepStrictEqual(sel('banner'), [0], '过滤后只给可见项下标')
+  assert.deepStrictEqual(sel('图标'), [2], 'outputName 也参与匹配')
+  assert.deepStrictEqual(sel('不存在的名字'), [], '零命中返回空集（全选后没有任何勾选）')
+
+  // 负向对照：把判定改回「忽略关键字」，上面的行为断言必须变红。
+  const brokenMatch = filterSrc.replace('if (!kw) return true', 'return true')
+  const brokenContext = {}
+  vm.runInNewContext(
+    brokenMatch + '\n;globalThis.filterApi = { selectAllIndexes }',
+    brokenContext,
+    { filename: 'task-filter.broken.js' }
+  )
+  assert.throws(
+    () => assert.deepStrictEqual(
+      Array.from(brokenContext.filterApi.selectAllIndexes(tasks, 'banner') || []),
+      [0]
+    ),
+    /Expected values to be strictly deep-equal|but/i,
+    '负向对照失效：忽略关键字的实现没有被断言抓住'
+  )
+  // 负向对照 2：去掉「无过滤返回 null」快路径，会被误判成过滤全选。
+  const brokenEmpty = filterSrc.replace('if (!String(keyword == null ? \'\' : keyword).trim()) return null', '')
+  const brokenEmptyContext = {}
+  vm.runInNewContext(
+    brokenEmpty + '\n;globalThis.filterApi = { selectAllIndexes }',
+    brokenEmptyContext,
+    { filename: 'task-filter.broken2.js' }
+  )
+  assert.throws(
+    () => assert.deepStrictEqual(brokenEmptyContext.filterApi.selectAllIndexes(tasks, ''), null),
+    /Expected values to be strictly deep-equal|but/i,
+    '负向对照失效：无过滤快路径缺失没有被断言抓住'
+  )
+
+  // 单一真相源：store 用 util 判定，列表过滤词住 store（不在组件里留第二份）
+  const storeSrc = fs.readFileSync(path.join(__dirname, '../src/store/index.js'), 'utf8')
+  assert(/selectAllIndexes\(context\.state\.items, context\.state\.filterKeyword\)/.test(storeSrc),
+    'store allSelect 须按过滤后的可见项取下标')
+  assert(/getterVisibleItems\(\)[\s\S]{0,220}taskMatchesFilter/.test(storeSrc),
+    '列表渲染与全选须共用 taskMatchesFilter 判定')
+  const sortBar = fs.readFileSync(path.join(__dirname, '../src/components/sortBar/sortBar.vue'), 'utf8')
+  assert(/filterKeyword: \{[\s\S]{0,120}this\.\$store\.state\.filterKeyword/.test(vue),
+    'projectList 过滤词须读写 store（避免与全选判定分叉）')
+  assert(/getterVisibleItems/.test(sortBar) && /allChecked \(\)[\s\S]{0,160}visibleItems/.test(sortBar),
+    '底栏勾选态须按可见项计算（过滤时全选后仍显示已全选）')
+
   console.log('projectList menu + task UI L1 OK')
 }
 

@@ -59,5 +59,8 @@ export const ITEMS_SET_SELECTED = 'ITEMS_SET_SELECTED'
 // 取消全选
 export const NONE_SELECTED = 'NONE_SELECTED'
 
+// 任务列表搜索过滤词（不持久化；「全选」按过滤结果取可见项）
+export const SET_ITEM_FILTER = 'SET_ITEM_FILTER'
+
 // 设置锁定
 export const SET_LOCK = 'SET_LOCK'
