@@ -168,6 +168,23 @@ export default {
   .ob-mini__d { font-size: var(--is-fs-xs); line-height: 1.35; }
 }
 
+/* 短视口（AE 面板 320–480 高）：与外壳保持同一高度断点。
+   能力卡内距、卡间距各让一档，标题再降一档，三列布局保持不变。 */
+@media (max-height: $bp-short) {
+  .ob-tagline { font-size: var(--is-fs-sm); }
+
+  .ob-mini {
+    margin-top: var(--is-s-1);
+    gap: 6px;
+  }
+
+  .ob-mini__item { padding: var(--is-s-2) 6px; }
+
+  .ob-mini__t { font-size: var(--is-fs-xs); }
+
+  .ob-mini__d { line-height: 1.3; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ob-mini__item {
     transition: border-color var(--is-dur-fast) var(--is-ease-std),

@@ -1016,6 +1016,24 @@ export default {
   .ob-card:hover,
   .ob-line:hover { transform: none; }
 }
+
+/* ==========================================================================
+   短视口欢迎页：AE 面板常见 320–480 高，欢迎页必须一屏看完、不出现纵向滚动。
+   外壳（step 内距 / 居中栈间距）在这里让一档，组件内的 hero / 能力卡 /
+   按钮各自的 $bp-short 降档见 WelcomeDemo / WelcomeStep / _glow.scss。
+   放在文件末尾，才能压过上面的 `.ob--cep .ob-step` 与 compact 宽度档。
+   ========================================================================== */
+@media (max-height: $bp-short) {
+  .ob--welcome .ob-step--welcome {
+    padding-top: 2px;
+    padding-bottom: 6px;
+  }
+
+  .ob--welcome .ob-pane--center {
+    gap: 6px;
+    padding-top: 2px;
+  }
+}
 </style>
 
 <!-- 非 scoped：覆盖 tokens.css 的全局 :focus-visible，且必须命中子组件里的 button -->

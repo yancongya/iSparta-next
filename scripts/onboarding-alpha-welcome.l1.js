@@ -87,6 +87,11 @@ ok('亮色主题有 glow-1/2/3 三枚 RGB 分量', /--is-glow-1:/.test(lightBloc
 ok('亮暗两套 glow 色值不同（不是复制一套）', (darkBlock.match(/--is-glow-2:\s*([^;]+)/) || [])[1] !== (lightBlock.match(/--is-glow-2:\s*([^;]+)/) || [])[1])
 ok('欢迎步保留三张能力卡（12-03 拍板，不隐藏）', /class="ob-mini"/.test(welcomeStep) && /v-for="m in minis"/.test(welcomeStep))
 ok('三张卡为半透明 + blur 压亮光云可读', /\.ob--welcome\s+\.ob-mini__item\s*\{[\s\S]*?backdrop-filter:\s*blur/.test(glow))
+// 底部提示（ob-note）横跨光云外缘且光云会漂移：窄屏下深墨字会落到暗底上。
+// 窄屏（≤ $bp-wide）须改浅色字 + 暗描边；宽窗保持深字压光云，视觉不被破坏。
+const narrowNoteBlock = (glow.match(/@media\s*\(max-width:\s*\$bp-wide\)\s*\{[\s\S]{0,400}?\.is-theme-dark\s+\.ob--welcome\s+\.ob-note\s*\{([^}]*)\}/) || ['', ''])[1] || ''
+ok('窄屏暗色欢迎步的底部提示改为浅色字', /color:\s*rgba\(\s*2[4-5]\d\s*,\s*2[4-5]\d\s*,\s*2[0-5]\d/.test(narrowNoteBlock), { narrowNoteBlock })
+ok('浅色提示字带暗描边（亮光核上也读得清）', /text-shadow:[^;]*rgba\(\s*0\s*,\s*0\s*,\s*0/.test(narrowNoteBlock), { narrowNoteBlock })
 ok('欢迎步「开始使用」按钮存在且复用 obDone', /class="ob-welcome-start"/.test(welcomeStep) && /\$t\('obDone'\)/.test(welcomeStep))
 
 /* ---------- ⑤ body 透明层：透明窗下 body 实底会盖掉 alpha ---------- */
@@ -160,6 +165,14 @@ const legacyTransparentSrc = onboarding.replace(
 )
 const legacyFloatingSolid = /\.ob--welcome\s*\{\s*background:\s*var\(--is-bg\)/.test(legacyTransparentSrc)
 ok('负向对照⑨：退回「全局透明底」旧写法时浮层实底断言变红', floatingSolidCheck && !legacyFloatingSolid, { floatingSolidCheck, legacyFloatingSolid })
+
+// 窄屏底部提示沿用深墨字（旧版）—— 光云漂走后整行落到暗底上；浅色字断言必须变红。
+const legacyNarrowGlow = glow.replace(
+  /@media\s*\(max-width:\s*\$bp-wide\)\s*\{\s*\.is-theme-dark\s+\.ob--welcome\s+\.ob-note\s*\{[^}]*\}\s*\}/,
+  ''
+)
+const legacyNarrowBlock = (legacyNarrowGlow.match(/@media\s*\(max-width:\s*\$bp-wide\)\s*\{[\s\S]{0,400}?\.is-theme-dark\s+\.ob--welcome\s+\.ob-note\s*\{([^}]*)\}/) || ['', ''])[1] || ''
+ok('负向对照⑩：窄屏沿用深墨字时「浅色提示字」断言变红', narrowNoteBlock !== '' && legacyNarrowBlock === '', { narrowNoteBlock, legacyNarrowBlock })
 
 console.log('\n结果：' + passed + ' passed / ' + failed + ' failed')
 process.exit(failed ? 1 : 0)

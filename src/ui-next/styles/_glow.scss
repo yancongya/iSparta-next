@@ -160,6 +160,16 @@
   text-shadow: 0 1px 1px rgba(238, 248, 200, 0.6), 0 0 12px rgba(238, 248, 200, 0.45);
 }
 
+/* 底部提示横跨光云外缘，光云本身还在漂移：窄面板下 11px 深墨字会落到光云外的
+   暗底上（实测整行看不清）。窄屏改浅色字 + 暗描边，亮核与暗边都成立；
+   宽窗（桌面引导窗）仍保持「深字压亮光云」的原始观感。 */
+@media (max-width: $bp-wide) {
+  .is-theme-dark .ob--welcome .ob-note {
+    color: rgba(250, 253, 240, 0.96);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65), 0 0 10px rgba(0, 0, 0, 0.45);
+  }
+}
+
 /* 欢迎步「开始使用」主按钮：复用 obDone 文案，不新增 i18n key */
 .ob-welcome-start {
   display: inline-flex;
@@ -192,6 +202,25 @@
 }
 
 .is-theme-dark .ob--welcome .ob-welcome-start:hover { background: #0f1808; }
+
+/* 短视口（AE 面板 320–480 高）：提示行距与主按钮内距各让一档，
+   与 WelcomeStep / WelcomeDemo 的 $bp-short 降档配套，目标一屏不滚动。 */
+@media (max-height: $bp-short) {
+  /* 提示最多两行：窄面板（≤360 宽）英文提示会折到三行，恰好把整屏顶出滚动条。
+     两行足够表达「点卡片切换 / 设置里再改」，超出部分省略。 */
+  .ob--welcome .ob-note {
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .ob-welcome-start {
+    margin-top: var(--is-s-1);
+    padding: 8px 18px;
+  }
+}
 
 /* ---------- 欢迎步首次进场编排 ----------
    0~0.3s logo 淡入放大居中 → 0.3~0.9s 停留 → 0.9~1.8s 缩放位移归位

@@ -109,6 +109,19 @@ export default { name: 'WelcomeDemo' }
   .brand__name { font-size: var(--is-fs-xl); }
 }
 
+/* 短视口（AE 面板 320–480 高）：84px hero 是「必须滚动」的第一贡献者。
+   这里再降一档，把纵向空间让给能力卡与「开始使用」。 */
+@media (max-height: $bp-short) {
+  .brand { gap: var(--is-s-1); }
+
+  .brand__svg {
+    width: 60px;
+    height: 60px;
+  }
+
+  .brand__name { font-size: var(--is-fs-lg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .brand__ring,
   .brand__orbit,

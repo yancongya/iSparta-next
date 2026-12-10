@@ -5,7 +5,11 @@
 //   $bp-compact 480px  条目卡片降档（@container 条目几何断点除外）
 //   $bp-wide    820px  底栏/列表列简化；窗口过窄时主列最小宽收缩
 // 条目 @container 340/480 是组件内部几何，与视口断点分层，不在此表。
+// 高度轴（仅 SCSS，JS 侧不判定高度）：
+//   $bp-short  480px  AE 面板常见可视高度（320–480）；短于此档时欢迎页整体降档，
+//                     保证一屏看完、不出现纵向滚动。
 
 $bp-narrow: 360px;
 $bp-compact: 480px;
 $bp-wide: 820px;
+$bp-short: 480px;

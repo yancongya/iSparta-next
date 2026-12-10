@@ -313,8 +313,10 @@ CI：`release.yml` 校验版本化 Release 文案、负责 bump、打包、挂 R
 | `$bp-narrow` / `BP_NARROW` | 360 | `src/ui-next/styles/_bp.scss`、`breakpoints.js` | CEP 极窄：壳层单列、藏侧栏、禁拖出 |
 | `$bp-compact` / `BP_COMPACT` | 480 | 同上 | 条目卡片降档（视口级备用） |
 | `$bp-wide` / `BP_WIDE` | 820 | 同上 | 底栏/列表列简化；主列最小宽收缩 |
+| `$bp-short` | 480 | `_bp.scss`（**高度轴，无 JS 对应**） | AE 面板常见 320–480 高：欢迎页整体降档，一屏看完不滚动 |
 
 - SCSS 用 `@import ".../bp"` 取 `$bp-*`；JS 用 `import { BP_* } from '.../breakpoints'`。
+- `$bp-short` 是唯一的高度断点，只写 `@media (max-height: $bp-short)`；JS 不判定视口高度。
 - **严格 CEP 注入**：断点样式必须包在 `body.is-cep` 内；JS 判定须加 `hostAdapter.supportsCompImport`。桌面窗口收窄不走这套。
 - **条目 `@container` 340/480** 是组件内部几何断点，与视口断点分层，不共用 token，但需注释标明。
 - 改断点值必须同时改 `_bp.scss` 与 `breakpoints.js`，并在本表更新。
