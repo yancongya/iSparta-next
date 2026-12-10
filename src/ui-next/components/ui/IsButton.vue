@@ -6,7 +6,7 @@
     :disabled="disabled || loading"
     @click="onClick"
   >
-    <is-pacman v-if="loading" size="xs" :dot-count="2" class="is-btn__spinner" />
+    <is-brand-loader v-if="loading" size="xs" class="is-btn__spinner" />
     <is-icon v-else-if="icon" :name="icon" />
     <slot />
   </button>
@@ -15,14 +15,14 @@
 <script>
 import anime from 'animejs'
 import IsIcon from './IsIcon.vue'
-import IsPacman from '../IsPacman.vue'
+import IsBrandLoader from '../IsBrandLoader.vue'
 
 var REDUCED = typeof window !== 'undefined' &&
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export default {
   name: 'IsButton',
-  components: { IsIcon, IsPacman },
+  components: { IsIcon, IsBrandLoader },
   props: {
     type: { type: String, default: 'default' },
     size: { type: String, default: 'md' },
