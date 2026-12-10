@@ -151,6 +151,23 @@ export function verifyToolchain (pf, base, opts) {
 }
 
 /**
+ * 把宿主给的路径统一成文件系统路径。
+ *
+ * CEP 的 `getSystemPath('extension')` 在部分 AE/CEP 版本返回的是
+ * `file:///C:/Program%20Files%20(x86)/...` 这种 URL，不是原生路径；直接
+ * `path.join(cepExt, 'ui')` 会得到 `file:/C:/Program%20Files...` 这种非法值，
+ * `existsSync` 恒为 false → 关于页误报「未检测到随包编码器」。
+ * 口径与 public/lib/cs.js 的 getSystemPath 保持一致：decodeURI → 去 file:// → 去盘符前导斜杠。
+ */
+export function fsPathOf (raw) {
+  let p = String(raw == null ? '' : raw)
+  try { p = decodeURI(p) } catch (e) { /* 非法编码：保留原值 */ }
+  p = p.replace(/^file:\/+/i, '')
+  if (/^\/[A-Za-z]:/.test(p)) { p = p.substring(1) }
+  return p.replace(/[\\/]+$/, '')
+}
+
+/**
  * 自包含诊断：探测本机工具目录，校验一个副本，返回可展示的汇总。
  * 供「关于」页的完整性状态卡片调用；只读、不抛错。
  */
@@ -165,11 +182,13 @@ export function diagnoseToolchain (appPath) {
     { key: 'desktop', base: path.join(cwd || '.', 'public') },
     { key: 'static', base: path.join(cwd || '.', 'static') }
   ]
-  if (appPath) candidates.unshift({ key: 'desktop', base: appPath })
+  const installBase = fsPathOf(appPath)
+  if (installBase) candidates.unshift({ key: 'desktop', base: installBase })
   try {
-    const cepExt = typeof window !== 'undefined' && window.__adobe_cep__ &&
+    const cepRaw = typeof window !== 'undefined' && window.__adobe_cep__ &&
       typeof window.__adobe_cep__.getSystemPath === 'function' &&
       window.__adobe_cep__.getSystemPath('extension')
+    const cepExt = fsPathOf(cepRaw)
     if (cepExt) {
       candidates.push({ key: 'cep', base: path.join(cepExt, 'ui') })
       candidates.push({ key: 'cep', base: cepExt })

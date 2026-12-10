@@ -20,18 +20,23 @@ function ok (name, cond, detail) {
 }
 
 // 把 ESM 模块剥成可在沙箱求值
+function loadCode (code, names, extraGlobals) {
+  const sandbox = Object.assign({
+    module: { exports: {} }, exports: {}, console, Date, Math, JSON, Array, Object, String, Number, RegExp, Error, Promise,
+    Uint8Array, ArrayBuffer, TextEncoder, setTimeout, decodeURI, decodeURIComponent
+  }, extraGlobals || {})
+  vm.createContext(sandbox)
+  vm.runInContext(code + '\n;Object.assign(globalThis,{' + names.join(',') + '});', sandbox, { filename: 'code' })
+  return sandbox
+}
+
 function loadModule (rel, names, extraGlobals) {
   const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8')
   const code = raw
     .replace(/^import[^\n]*\n/gm, '')
     .replace(/^export\s+(const|function|let|var)\s/gm, '$1 ')
     .replace(/^export default[^\n]*\n?/gm, '')
-  const sandbox = Object.assign({
-    module: { exports: {} }, exports: {}, console, Date, Math, JSON, Array, Object, String, Number, RegExp, Error, Promise,
-    Uint8Array, ArrayBuffer, TextEncoder, setTimeout
-  }, extraGlobals || {})
-  vm.createContext(sandbox)
-  vm.runInContext(code + '\n;Object.assign(globalThis,{' + names.join(',') + '});', sandbox, { filename: rel })
+  const sandbox = loadCode(code, names, extraGlobals)
   return sandbox
 }
 
@@ -54,7 +59,7 @@ function run () {
 
   const noopLog = { info: function () {}, warn: function () {} }
   const procEnv = { cwd: function () { return ROOT } }
-  const ti = loadModule('src/util/processor/toolIntegrity.js', ['diagnoseToolchain', 'verifyToolchain', 'verifyTool'], {
+  const ti = loadModule('src/util/processor/toolIntegrity.js', ['diagnoseToolchain', 'verifyToolchain', 'verifyTool', 'fsPathOf'], {
     fs: fs,
     path: path,
     navigator: { platform: 'Win32' },
@@ -91,6 +96,40 @@ function run () {
   }).diagnoseToolchain(installedApp)
   ok('装机副本在任意工作目录下命中桌面清单，10 项均真实校验',
     installed.source === 'desktop' && installed.checked === 10 && installed.ok === 10, installed)
+
+  // ---- CEP：getSystemPath 在部分宿主返回 file:/// URL（实测 AE/CEP 返回
+  // file:///C:/...，不是原生路径）。用真实 targets/cep/ui/bin/win64，把扩展根
+  // 伪装成该 URL 形态，验证归一后仍能命中；再内存改回旧写法做负向对照。----
+  ok('fsPathOf 归一 file:/// URL',
+    ti.fsPathOf('file:///C:/Program%20Files%20(x86)/App') === 'C:/Program Files (x86)/App',
+    ti.fsPathOf('file:///C:/Program%20Files%20(x86)/App'))
+
+  const cepExtUrl = 'file:///' + encodeURI(path.join(ROOT, 'targets', 'cep').replace(/\\/g, '/'))
+  const cepSource = src
+    .replace(/^import[^\n]*\n/gm, '')
+    .replace(/^export\s+(const|function|let|var)\s/gm, '$1 ')
+    .replace(/^export default[^\n]*\n?/gm, '')
+  function cepDiagOf (code) {
+    return loadCode(code, ['diagnoseToolchain'], {
+      fs: fs,
+      path: path,
+      navigator: { platform: 'Win32', userAgent: 'Windows; Win64' },
+      window: { __adobe_cep__: { getSystemPath: function () { return cepExtUrl } } },
+      getProcessBridge: () => ({ cwd: () => path.join(ROOT, 'no-such-working-directory') }),
+      TOOL_MANIFEST: manifest.TOOL_MANIFEST,
+      TOOL_NAMES: manifest.TOOL_NAMES,
+      sha256: shaCtx.sha256,
+      appLog: noopLog
+    }).diagnoseToolchain()
+  }
+  const cepDiag = cepDiagOf(cepSource)
+  ok('CEP 扩展目录（file:// URL）可定位 bin/<pf>',
+    cepDiag.available === true && cepDiag.source === 'cep' && cepDiag.checked === 10 && cepDiag.ok === 10,
+    { available: cepDiag.available, source: cepDiag.source, checked: cepDiag.checked, ok: cepDiag.ok, platform: cepDiag.platform })
+
+  const bugSource = cepSource.replace('const cepExt = fsPathOf(cepRaw)', 'const cepExt = cepRaw')
+  ok('负向对照：去掉 URL 归一后确实误报不可用',
+    bugSource !== cepSource && cepDiagOf(bugSource).available === false)
 
   // verifyTool 分类口径
   const win64Base = path.join(ROOT, 'public', 'bin', 'win64')
