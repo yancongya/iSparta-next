@@ -75,7 +75,50 @@ async function main () {
   assert(/bindHostBlankEvents \(\)/.test(vue) && /host\.addEventListener\('click', this\._onHostBlankClick\)/.test(vue) &&
     /host\.addEventListener\('dblclick', this\._onHostBlankDblclick\)/.test(vue),
     'B7: 外层壳须绑定 click/dblclick 转发兜底（样式失效时仍可取消/全选）')
-  assert(/outOfList[\s\S]{0,120}!t\.closest\('\.mod-list'\)/.test(vue), 'B7: 外层转发须排除列表内事件避免重复触发')
+  assert(/outOfList[\s\S]{0,600}!t\.closest\('\.mod-list'\)/.test(vue), 'B7: 外层转发须排除列表内事件避免重复触发')
+  // 合成树与任务列表共用 .ib-main__list：树内事件必须归树处理。缺这条排除时，
+  // 双击树行会冒泡到 projectList 的外层 dblclick → allSelect（全选所有任务）。
+  // 用假元素把 outOfList 真正跑一遍，再对「删掉 .mod-ct 排除」的版本做负向对照。
+  const outOfListBody = (vue.match(/var outOfList = function \(e\) \{([\s\S]*?)\n {6}\}/) || [])[1]
+  assert(outOfListBody, 'B7: 外层转发的 outOfList 必须可被抽取（行为检查用）')
+  const makeOutOfList = (body) => new Function('e', body)
+  const fakeEl = (cls, parent) => ({
+    cls,
+    parent,
+    closest (sel) {
+      let n = this
+      while (n) {
+        if (n.cls.split(/\s+/).indexOf(sel.replace(/^\./, '')) >= 0) return n
+        n = n.parent
+      }
+      return null
+    }
+  })
+  const host = fakeEl('ib-main__list')
+  const treeRow = fakeEl('mod-ct__txt', fakeEl('mod-ct__row', fakeEl('mod-ct', host)))
+  const listItem = fakeEl('item', fakeEl('mod-list', host))
+  const realBlank = fakeEl('ib-main__list')
+  const outOfList = makeOutOfList(outOfListBody)
+  assert.strictEqual(outOfList({ target: treeRow }), false, 'B7: 合成树内的事件不能判成列表空白（否则双击树行会 allSelect）')
+  assert.strictEqual(outOfList({ target: listItem }), false, 'B7: 列表内事件不能判成空白')
+  assert.strictEqual(outOfList({ target: realBlank }), true, 'B7: 真空白仍须转发')
+  const brokenOutOfList = makeOutOfList(
+    outOfListBody.replace(/if \(t\.closest\('\.mod-ct'\)\) return false\s*/, '')
+  )
+  assert.strictEqual(brokenOutOfList({ target: treeRow }), true,
+    '负向对照失效：删掉 .mod-ct 排除后树行仍被判成空白，说明断言没抓住该 bug')
+  // 合成树名字的手势契约：hover 下划线、单击设置、双击定位（单击延后消歧）
+  const compTree = fs.readFileSync(path.join(__dirname, '../src/components/compTree/compTree.vue'), 'utf8')
+  assert(/@click\.stop="onNameClick\(node\)"[\s\S]{0,80}@dblclick\.stop="onNameDblclick\(node\)"/.test(compTree),
+    'B7: 名字须自己吃掉单击/双击，避免冒泡到整行双击（设置）与空白双击（全选）')
+  assert(/\.mod-ct__txt:hover \{[\s\S]{0,40}text-decoration: underline/.test(compTree),
+    'B7: 名字 hover 须给下划线')
+  const nameClick = (compTree.match(/onNameClick \(node\) \{([\s\S]*?)\n {4}\},/) || [])[1] || ''
+  const nameDblclick = (compTree.match(/onNameDblclick \(node\) \{([\s\S]*?)\n {4}\},/) || [])[1] || ''
+  assert(/setTimeout\([\s\S]{0,200}openConfigure\(node\)/.test(nameClick),
+    'B7: 单击名字须打开该合成的输出设置')
+  assert(/clearNameClickTimer\(\)[\s\S]{0,80}locateComp\(node\)/.test(nameDblclick),
+    'B7: 双击名字须先撤销待执行的单击，再定位合成')
   assert(/\.mod-list \{[\s\S]{0,120}min-height: 100%/.test(scss), 'B7: .mod-list 基础 min-height:100% 承接短列表空白')
   assert(/\.ib-main__list > \* \{[\s\S]{0,80}min-height: 0/.test(home) &&
     /\.ib-main__list > \.mod-list \{[\s\S]{0,80}min-height: 100%/.test(home),

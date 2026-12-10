@@ -131,7 +131,7 @@ function showDomMenu (payload, x, y) {
 
   if (isComp) {
     // CEP/合成任务：定位合成 · 打开合成位置 · 打开输出目录 · 终止任务
-    // 「定位合成」原先靠双击合成树行触发，双击改作「打开输出设置」后落到这里
+    // 「定位合成」原先靠双击合成树行触发，现在名字双击也能定位；菜单保留为显式入口
     items.push({ id: 'openSourceComp', label: locale.openSourceComp || '定位合成' })
     items.push({ id: 'openCompLoc', label: locale.openCompLoc || '打开合成位置' })
   } else {

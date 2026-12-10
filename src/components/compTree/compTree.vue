@@ -2,7 +2,7 @@
   合成列表（CEP 特化）— 复用 PAG 列表式：表头全选/搜索 + 尺寸/帧率排序
   无展开折叠；名称与搜索框同列；末列是任务运行状态：列内只显示最新一条
   （失败/中止给原因、进行中给进度），完成态直接留给产物大小；hover 看全文，点击复制产物
-  行末不再有齿轮列：双击整行打开该合成的输出设置（定位合成在右键菜单里）
+  行末不再有齿轮列：名字是主手势入口（hover 下划线，单击打开输出设置，双击在 AE 中定位合成）
   列宽拖动采用「跟手挤压」：改被拖列的同时反向调整右邻列（数值列之间总宽不变），
   名字列就不会被 flex 反向吸收、分隔线才会跟着指针走；最后一列右缘没有把手。
   名字列右缘是两段式：左拖留白、右拖挤窄数值列，恰好吃满自动回自适应
@@ -109,7 +109,14 @@
         </span>
         <span class="mod-ct__c mod-ct__c--name" :style="nameColStyle" :title="titleOf(node)">
           <img class="mod-ct__ico" :src="compIcon" alt="" width="16" height="16" />
-          <span class="mod-ct__txt">{{ displayNameOf(node) }}</span>
+          <!-- 名字是主要手势入口（hover 给下划线）：单击打开该合成的输出设置，
+               双击在 AE 中定位合成。两个手势都在这里吃掉，避免冒泡到整行的
+               双击（设置）与列表空白的双击（全选）。 -->
+          <span
+            class="mod-ct__txt"
+            @click.stop="onNameClick(node)"
+            @dblclick.stop="onNameDblclick(node)"
+          >{{ displayNameOf(node) }}</span>
           <!-- 名字列右对齐的三个输出格式子列：固定宽度、不可压缩，名字先让位省略；
                与名字同属表头搜索栏那一列，不单独成列 -->
           <span class="mod-ct__fmts" :title="$t('compColFormatHint')">
@@ -479,6 +486,7 @@ export default {
     this.unbindMarquee()
     this.stopColumnResize()
     this.closeHeadMenu()
+    this.clearNameClickTimer()
     if (this._lazyEstimate) this._lazyEstimate.dispose()
     if (this.$root && this.$root.eventBus) {
       this.$root.eventBus.$off('comp-tree-refresh', this.refresh)
@@ -1287,20 +1295,62 @@ export default {
       this.$emit('add', items)
     },
     /**
-     * 双击合成行：打开该合成的输出设置（取代原来的齿轮列）。
+     * 双击合成行（名字以外的地方）：打开该合成的输出设置。
      * 落在勾选框 / 格式开关 / 状态列等按钮上时不算，避免与它们自己的点击冲突；
-     * 「在 AE 中定位合成」移到右键菜单，双击不再抢这个手势。
+     * 名字自己另有手势（单击设置 / 双击定位），已在模板里 stop 掉。
      */
     onRowDblclick (ev, node) {
       if (ev && ev.target && ev.target.closest) {
-        if (ev.target.closest('.mod-ct__cb, button, input, a')) return
+        if (ev.target.closest('.mod-ct__cb, button, input, a, .mod-ct__txt')) return
       }
-      // 进入「单项设置」＝把编辑目标收成这一条（与原来点齿轮一致）：
+      this.openConfigure(node)
+    },
+    /**
+     * 名字（标题）单击 = 打开该合成的输出设置，双击 = 在 AE 中定位合成。
+     * 双击前浏览器一定会先派发两次 click，所以单击延后一小段再执行：
+     * 双击命中时撤销待执行的单击，避免「定位」前先弹出设置面板。
+     */
+    onNameClick (node) {
+      this.clearNameClickTimer()
+      var self = this
+      this._nameClickTimer = setTimeout(function () {
+        self._nameClickTimer = null
+        self.openConfigure(node)
+      }, 220)
+    },
+    onNameDblclick (node) {
+      this.clearNameClickTimer()
+      this.locateComp(node)
+    },
+    clearNameClickTimer () {
+      if (this._nameClickTimer) {
+        clearTimeout(this._nameClickTimer)
+        this._nameClickTimer = null
+      }
+    },
+    /** 进入「单项设置」＝把编辑目标收成这一条（与原来点齿轮一致） */
+    openConfigure (node) {
       // 先同步树内勾选，避免树里看着多选、实际只编辑一条
       this.selectedMap = {}
       this.$set(this.selectedMap, node.id, true)
       this.emitSelection()
       this.$emit('configure', node)
+    },
+    /** 在 AE 中定位合成（与右键「定位合成」同一入口） */
+    locateComp (node) {
+      try {
+        if (!sourceAdapter || typeof sourceAdapter.openSource !== 'function') return
+        var ret = sourceAdapter.openSource({
+          basic: {
+            type: 'Comp',
+            compIndex: node.index,
+            compName: node.name,
+            inputPath: node.projectPath
+          }
+        })
+        // mock / 无 AE 宿主时会 reject；定位失败静默忽略，不打扰用户
+        if (ret && typeof ret.catch === 'function') ret.catch(function () {})
+      } catch (e) { /* ignore */ }
     },
     onRowContext (ev, node) {
       if (ev && ev.preventDefault) ev.preventDefault()
@@ -1568,6 +1618,11 @@ export default {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  /* 标题是主入口：hover 给下划线，明确「可点」 */
+  cursor: pointer;
+}
+.mod-ct__txt:hover {
+  text-decoration: underline;
 }
 .mod-ct__ico {
   width: 16px;

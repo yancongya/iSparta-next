@@ -1209,7 +1209,12 @@ export default {
       var self = this
       var outOfList = function (e) {
         var t = e.target
-        return !!(t && t.closest && !t.closest('.mod-list'))
+        if (!t || !t.closest) return false
+        // 合成树与任务列表共用一个外层容器（.ib-main__list）：树里的事件（行、
+        // 勾选框、以及树自身空白处的单击取消 / 双击全选）全部归树处理，
+        // 不能在这里被判成「任务列表空白」，否则双击树行会触发 allSelect。
+        if (t.closest('.mod-ct')) return false
+        return !t.closest('.mod-list')
       }
       this._onHostBlankClick = function (e) {
         if (outOfList(e)) self.onBlankClick(e)
