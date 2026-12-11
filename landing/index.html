@@ -258,10 +258,9 @@
     <!-- 产品舞台：无边框大图，底部用渐隐遮罩融进页面（参考站观感） -->
     <figure class="hero-stage" id="hero-stage"  data-i18n-aria="a11y.heroFig"aria-label="iSparta-next 工作台界面">
       <div class="hero-shot">
-        <!-- 占位图与 iframe mock 同宽高比 1440/900：此前用 1200x900 截图，
-             object-fit:contain 在 16:10 舞台里两侧各空 8%，mock 就绪切换时左右空白突然消失。
-             新图左右各补 120px 边缘像素（scripts/bake-landing 不会覆盖此文件名）。 -->
-        <img src="assets/shots/desktop-workspace-hd-wide.webp"  data-i18n-alt="a11y.shot.workbench"alt="iSparta-next 工作台：任务列表与输出设置" width="1440" height="900" fetchpriority="high" />
+        <!-- 首屏直接由 mockup iframe（demo/index.html）铺满，不再放静态占位图：
+             舞台宽高比固定 1440/900（CSS 变量），iframe 按同一尺寸创建后等比缩放；
+             加载过程由开屏 splash 覆盖，就绪后淡入。 -->
         <div class="hero-demo" id="hero-demo"></div>
         <!-- 渐隐遮罩：只盖住底部一段，让截图「沉」进背景而不是硬边收口。
              两端色都取自当前主题的 paper，暗色下改用深色，亮色下用纸色。 -->

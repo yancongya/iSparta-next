@@ -2,7 +2,8 @@
  * 落地页 hero mock 加载契约（用户 11-26 反馈：加载卡顿、开始时左右两侧空白）
  * 根因：占位截图 1200x900（4:3）与 mock iframe 1440x900（16:10）比例不一致，
  * object-fit:contain 在宽屏舞台两侧各空 ~8%；iframe ready 后 visibility 硬切，观感像卡顿。
- * 本守卫锁住「占位与 mock 同比例 + 淡入过渡 + 尺寸同源」三条，防换图回退。
+ * 现方案：首屏不再放静态占位图，舞台用 CSS 变量固定 1440/900，iframe 按同尺寸创建并等比缩放，
+ * ready 后淡入。本守卫锁住「无占位图 + 比例同源 + 淡入过渡 + 尺寸取自同一变量」四条，防换图回退。
  */
 const fs = require('fs')
 const path = require('path')
@@ -19,28 +20,35 @@ function ok (name, cond) {
   if (cond) { passed++; console.log('  PASS', name) } else { failed++; console.log('  FAIL', name) }
 }
 
-// 按 hero-shot 容器内带 fetchpriority 的图抓取：splash__logo 也带 high，
-// 但在 hero 之前，不能再靠「第一个 fetchpriority=high」定位占位图。
-const heroShot = (html.match(/<div class="hero-shot">[\s\S]*?<\/div>/) || [''])[0]
-const heroImg = (heroShot.match(/<img[^>]+fetchpriority="high"[^>]*>/) || [''])[0]
+const heroShot = (html.match(/<div class="hero-shot"[\s\S]*?<\/div>/) || [''])[0]
 
-// 1) 占位图与 mock iframe 同宽高比
-ok('hero 占位使用宽幅图', /src="assets\/shots\/desktop-workspace-hd-wide\.webp"/.test(heroImg))
-ok('占位图声明 1440x900（与 iframe 同比例）', /width="1440"\s+height="900"/.test(heroImg))
-ok('宽幅占位图文件存在', fs.existsSync(path.join(ROOT, 'landing/assets/shots/desktop-workspace-hd-wide.webp')))
-ok('占位图保持高优先级加载', /fetchpriority="high"/.test(heroImg))
+// 1) 首屏直接由 mock iframe 铺满：不能再挂静态占位图，也不能再保留 hero 专用宽幅图
+ok('hero 舞台不再放静态占位图', !!heroShot && !/<img\b/.test(heroShot))
+ok('hero 铺满层存在', /<div class="hero-demo" id="hero-demo">/.test(heroShot))
+ok('不再保留 hero 专用占位图文件',
+  !fs.existsSync(path.join(ROOT, 'landing/assets/shots/desktop-workspace-hd-wide.webp')))
 
-// 2) mock 就绪淡入，不硬切
+// 2) 舞台比例与 iframe 设计尺寸同源：都取 .hero-shot 上的 1440/900 变量
+const shotRule = (css.match(/\.hero-shot\s*\{[^}]*\}/) || [''])[0]
+ok('舞台声明设计宽 1440', /--hero-demo-width:\s*1440/.test(shotRule))
+ok('舞台声明设计高 900', /--hero-demo-height:\s*900/.test(shotRule))
+ok('舞台按变量固定宽高比', /aspect-ratio:\s*var\(--hero-demo-width\)\s*\/\s*var\(--hero-demo-height\)/.test(shotRule))
+ok('iframe 尺寸取自舞台变量',
+  /getPropertyValue\("--hero-demo-width"\)/.test(main) &&
+  /getPropertyValue\("--hero-demo-height"\)/.test(main) &&
+  /frame\.width\s*=\s*designWidth/.test(main) &&
+  /frame\.height\s*=\s*designHeight/.test(main))
+ok('不再从占位图读取尺寸', !/previousElementSibling/.test(main))
+
+// 3) mock 就绪淡入，不硬切
 ok('mock 层初始隐藏且透明', /\.hero-demo\s*\{[^}]*visibility:\s*hidden[^}]*opacity:\s*0/.test(css))
 ok('mock 层带 opacity 过渡', /\.hero-demo\s*\{[^}]*transition:\s*opacity/.test(css))
 ok('就绪态可见且不透明', /\.hero-demo--ready\s*\{[^}]*visibility:\s*visible[^}]*opacity:\s*1/.test(css))
 ok('收到 ready 消息后才加就绪类', /classList\.add\("hero-demo--ready"\)/.test(main) &&
   /event\.data\s*!==\s*"isparta-demo-ready"/.test(main))
 
-// 3) iframe 尺寸取自占位图属性，比例不会各自漂移
-ok('iframe 宽高取自占位图属性', /frame\.width\s*=\s*screenshot\.getAttribute\("width"\)/.test(main) &&
-  /frame\.height\s*=\s*screenshot\.getAttribute\("height"\)/.test(main))
-ok('宽屏下用 CSS 变量覆盖 iframe 宽为 1440', /--hero-demo-width:\s*1440/.test(css))
+// 4) 宽屏下舞台宽度覆盖，但设计尺寸仍来自同一对变量
+ok('宽屏舞台宽度覆盖', /@media\s*\(min-width:\s*1050px\)[\s\S]*?\.hero-stage\s*\{[^}]*width:\s*min\(1280px/.test(css))
 
 console.log('\nlanding-hero L1: ' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed ? 1 : 0)

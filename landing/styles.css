@@ -1107,8 +1107,12 @@ html[data-theme="dark"] .hero-actions .btn-primary {
 }
 
 .hero-shot {
+  --hero-demo-width: 1440;
+  --hero-demo-height: 900;
   position: relative;
   width: 100%;
+  aspect-ratio: var(--hero-demo-width) / var(--hero-demo-height);
+  background: var(--card);
   border-radius: var(--radius);
   border: 2.5px solid var(--ink);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
@@ -1148,34 +1152,10 @@ html[data-theme="dark"] .hero-shot {
   transform-origin: top left;
 }
 
-.hero-shot img {
-  width: 100%;
-  display: block;
-  /* 只圆顶部两角：底部交给渐隐遮罩收口，带圆角会在遮罩边缘留两个小凹角 */
-  border-radius: 12px 12px 0 0;
-  background: var(--card);
-}
-
-html[data-theme="dark"] .hero-shot img {
-  filter: brightness(0.86) contrast(1.04);
-}
-
 @media (min-width: 1050px) {
   .hero-stage {
-    --hero-demo-width: 1440;
     width: min(1280px, calc(100vw - 84px));
     max-width: none;
-  }
-
-  .hero-shot {
-    aspect-ratio: var(--hero-demo-width) / 900;
-  }
-
-  .hero-shot img {
-    position: absolute;
-    inset: 0;
-    height: 100%;
-    object-fit: contain;
   }
 }
 

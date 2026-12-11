@@ -2051,10 +2051,12 @@
     if (!panel) {
       return { sendProgress: function () {}, whenReady: Promise.resolve() };
     }
-    const screenshot = panel.previousElementSibling;
+    const style = getComputedStyle(panel);
+    const designWidth = parseInt(style.getPropertyValue("--hero-demo-width"), 10) || 1440;
+    const designHeight = parseInt(style.getPropertyValue("--hero-demo-height"), 10) || 900;
     const frame = document.createElement("iframe");
-    frame.width = screenshot.getAttribute("width");
-    frame.height = screenshot.getAttribute("height");
+    frame.width = designWidth;
+    frame.height = designHeight;
     frame.setAttribute("sandbox", "allow-scripts");
     frame.title = document.getElementById("hero-stage").getAttribute("aria-label");
     frame.src = "demo/index.html?lang=" + encodeURIComponent(document.documentElement.lang);
@@ -2064,10 +2066,8 @@
     const whenReady = new Promise(function (resolve) { resolveReady = resolve; });
 
     const fit = new ResizeObserver(function () {
-      const wideWidth = getComputedStyle(panel).getPropertyValue("--hero-demo-width").trim();
-      const width = wideWidth || screenshot.getAttribute("width");
-      if (frame.width !== width) frame.width = width;
-      frame.style.transform = "scale(" + panel.clientWidth / Number(frame.width) + ")";
+      if (frame.width !== designWidth) frame.width = designWidth;
+      frame.style.transform = "scale(" + panel.clientWidth / designWidth + ")";
     });
     fit.observe(panel);
 
@@ -2078,7 +2078,6 @@
       sendAppearance();
       window.requestAnimationFrame(function () {
         panel.classList.add("hero-demo--ready");
-        screenshot.setAttribute("aria-hidden", "true");
         resolveReady();
       });
       window.removeEventListener("message", onReady);
