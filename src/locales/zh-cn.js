@@ -336,7 +336,7 @@ module.exports = {
     "compColMenuReset":"恢复默认宽度",
     "compColMenuFit":"恢复自适应宽度",
     "compColNameHint":"拖动右缘左右调整名称列宽度（向右会挤窄右侧数值列）· 右键恢复自适应",
-    "compRowDblHint":"双击打开输出设置",
+    "compRowDblHint":"单击名字打开输出设置 · 双击名字在 AE 中定位",
     "compColPinnedHint":"名称与输出格式（宽度自适应，不参与调整）",
     "compColFormatHint":"输出格式子列（随名称列固定；行内 A / G / W 可点击切换）",
     "compColState":"状态",

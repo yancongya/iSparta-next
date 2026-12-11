@@ -927,7 +927,7 @@ export default {
       if (folder) return name + ' · ' + folder
       return name + ' · #' + (Number(node && node.index) + 1)
     },
-    /** tooltip 始终给全信息：名称 / 文件夹 / index，并提示双击可开输出设置 */
+    /** tooltip 始终给全信息：名称 / 文件夹 / index，并提示名字的单击 / 双击手势 */
     titleOf (node) {
       var lines = [String((node && node.name) || '')]
       var folder = String((node && node.folderPath) || '').replace(/^\/+|\/+$/g, '')
