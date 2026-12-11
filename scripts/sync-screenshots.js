@@ -40,6 +40,14 @@ const CAPTURE = !!CAPTURE_ARG
 const CAPTURE_WORKER = process.argv.includes('--capture-worker')
 const CAPTURE_TARGET = CAPTURE_ARG && CAPTURE_ARG.includes('=') ? CAPTURE_ARG.split('=')[1] : (process.env.ISPARTA_CAPTURE_TARGET || '')
 
+/**
+ * 落地页目录自有、但不属于 README 截图集的资源：
+ * `desktop-workspace-hd-wide.webp` 是 hero 占位图（1440×900，与 mock iframe 同比例），
+ * 由 scripts/landing-hero.l1.js 校验存在；docs/screenshots 里没有也不该有同源图。
+ * 清理「改名残留」时必须跳过，否则同步一次就会把 hero 占位图删掉、落地页 404。
+ */
+const DST_EXTRA = ['desktop-workspace-hd-wide.webp']
+
 const SHOTS = [
   ['desktop-workspace-hd', 'desktop', 1200, 900],
   ['desktop-settings-general', 'desktop', 984, 741],
@@ -243,10 +251,9 @@ function main () {
   const stale = []
   if (fs.existsSync(DST_DIR)) {
     fs.readdirSync(DST_DIR).forEach((f) => {
-      if (!files.includes(f)) {
-        stale.push(f)
-        if (!CHECK_ONLY) { fs.unlinkSync(path.join(DST_DIR, f)) }
-      }
+      if (files.includes(f) || DST_EXTRA.includes(f)) return
+      stale.push(f)
+      if (!CHECK_ONLY) { fs.unlinkSync(path.join(DST_DIR, f)) }
     })
   }
 
