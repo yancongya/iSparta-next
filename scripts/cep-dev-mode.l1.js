@@ -40,8 +40,36 @@ ok('④ restore 先删内部 junction 再 rmSync 开发位',
   /fs\.unlinkSync\(p\)/.test(raw) && /fs\.rmSync\(USER_EXT/.test(raw))
 ok('④ restore 不碰系统级（无对 SYSTEM_EXT 的 rm/unlink）',
   !/rmSync\(SYSTEM_EXT/.test(raw) && !/unlinkSync\(SYSTEM_EXT/.test(raw))
-ok('④ 链接清单含 ui/jsx 与 dev-hmr.html',
+  ok('④ 链接清单含 ui/jsx 与 dev-hmr.html',
   /LINK_DIRS = \[[^\]]*'ui'[^\]]*'jsx'/.test(raw) && /LINK_FILES = \[[^\]]*'dev-hmr\.html'/.test(raw))
+
+// ---- ⑤ dev 位 version.json（healExtRoot 认真身 → 工具路径不再少一层 bundleId）----
+const ACTION = fs.readFileSync(path.join(ROOT, 'src', 'util', 'processor', 'action.js'), 'utf8')
+ok('⑤ stageDevBundle 写开发位 version.json',
+  /fs\.writeFileSync\(path\.join\(USER_EXT, 'version\.json'\), buildDevVersionJson\(\)\)/.test(raw))
+ok('⑤ dev version.json 标 source=dev-mode（区分 nsis / app-self-check）',
+  /source:\s*'dev-mode'/.test(raw) && /function buildDevVersionJson \(\)/.test(raw))
+ok('⑤ dev version.json 版本取 package.json.version',
+  /JSON\.parse\(fs\.readFileSync\(path\.join\(ROOT, 'package\.json'\), 'utf8'\)\)\.version/.test(raw))
+ok('⑤ action.js 工具搜索含 .dev 变体候选',
+  /const CEP_EXT_ID_DEV\s*=\s*CEP_EXT_ID\s*\+\s*'\.dev'/.test(ACTION) &&
+  /push\(path\.join\(bp, CEP_EXT_ID_DEV\)\)/.test(ACTION))
+
+// 负向对照：把源码在内存里改回旧写法，确认每条 ⑤ 断言真变红（金标准）
+const oldRaw = raw
+  .replace(/\n?\s*\/\/ 1b\)[\s\S]*?写入开发位 version\.json[^\n]*\n/, '\n')
+  .replace(/\n?\/\*\*\n \* dev 位也写一份 version\.json[\s\S]*?\*\/\nfunction buildDevVersionJson \(\) \{[\s\S]*?\n\}\n/, '\n')
+const oldAction = ACTION
+  .replace(/\n\/\*\* dev 模式独立 bundleId[^\n]*\nconst CEP_EXT_ID_DEV[^\n]*\n/, '\n')
+  .replace(/\n\s*\/\/ dev 位是 <extId>\.dev；[\s\S]*?push\(path\.join\(bp, CEP_EXT_ID_DEV\)\)/, '')
+const v5 = [
+  ['dev 位写 version.json', s => /writeFileSync\(path\.join\(USER_EXT, 'version\.json'\), buildDevVersionJson\(\)\)/.test(s), oldRaw],
+  ['source=dev-mode 标记', s => /source:\s*'dev-mode'/.test(s) && /function buildDevVersionJson \(\)/.test(s), oldRaw],
+  ['action .dev 候选', s => /const CEP_EXT_ID_DEV\s*=\s*CEP_EXT_ID\s*\+\s*'\.dev'/.test(s) && /push\(path\.join\(bp, CEP_EXT_ID_DEV\)\)/.test(s), oldAction]
+]
+v5.forEach(function (row) {
+  ok('⑤ 负向对照（旧写法）-' + row[0] + ' 应为假', !row[1](row[2]))
+})
 
 // ---- 动态契约：vm 加载真实脚本，导出 buildDevManifest 实测 ----
 const sandbox = {
@@ -62,7 +90,7 @@ const sandbox = {
   module: { exports: {} }
 }
 // 去掉末尾裸调用 main()，改为导出内部函数供断言
-const instrumented = raw.replace(/\nmain\(\)\s*$/, '\nglobalThis.__api = { buildDevManifest, DEV_EXT_ID, EXT_ID, USER_EXT, SYSTEM_EXT }\n')
+const instrumented = raw.replace(/\nmain\(\)\s*$/, '\nglobalThis.__api = { buildDevManifest, buildDevVersionJson, DEV_EXT_ID, EXT_ID, USER_EXT, SYSTEM_EXT }\n')
 vm.runInNewContext(instrumented, sandbox, { filename: 'cep-mode.js' })
 const api = sandbox.__api
 ok('vm 加载成功并导出 buildDevManifest', !!(api && typeof api.buildDevManifest === 'function'))

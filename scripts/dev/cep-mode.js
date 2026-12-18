@@ -80,6 +80,26 @@ function readVersionJson (dir) {
   } catch (e) { return null }
 }
 
+/**
+ * dev 位也写一份 version.json —— 它是 cep-bridge.healExtRoot() 认「扩展真身」的标记。
+ * 缺它时 getSystemPath 只给到容器目录 …\CEP\extensions，自愈逻辑遍历子目录找不到
+ * version.json，就退回容器目录；action.js 按容器目录拼工具路径会少一层 bundleId，
+ * 变成 …\extensions\ui\bin\win64\apngasm.exe → ENOENT，整单中断。
+ * source 标 'dev-mode'，与 installer 的 'nsis'、桌面自愈的 'app-self-check' 区分。
+ */
+function buildDevVersionJson () {
+  let version = '?'
+  try { version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '?' } catch (e) { /* ignore */ }
+  return JSON.stringify({
+    id: DEV_EXT_ID,
+    name: 'iSparta',
+    displayName: 'iSparta-next AE (DEV)',
+    version: version,
+    installedAt: new Date().toLocaleString(),
+    source: 'dev-mode'
+  }, null, 2)
+}
+
 function readManifest (file) {
   try {
     const xml = fs.readFileSync(file, 'utf8')
@@ -119,6 +139,10 @@ function stageDevBundle () {
   // 1) 独立 manifest（每次覆盖，保证与当前源码同步）
   fs.writeFileSync(DEV_MANIFEST, buildDevManifest())
   console.log('  ✓ 写入独立开发 manifest: ' + DEV_MANIFEST)
+
+  // 1b) version.json：healExtRoot 认真身用，缺它工具路径会少一层 bundleId → ENOENT
+  fs.writeFileSync(path.join(USER_EXT, 'version.json'), buildDevVersionJson())
+  console.log('  ✓ 写入开发位 version.json: ' + path.join(USER_EXT, 'version.json'))
 
   // 2) 子目录 → junction 到源码（不存在才建；已存在则跳过）
   for (const name of LINK_DIRS) {

@@ -3,6 +3,28 @@ import action from './action'
 import appLog from '../../ui-next/log'
 import { normalizePalette, isPreserveBitDepth } from '../paletteConfig'
 
+/**
+ * 子进程「静默异常退出」判据：apngquant 被 OOM-kill / 段错误 / 非零异常码退出时，
+ * stdout+stderr 常同时为空，error 只有 "Command failed: ..."，既匹配不到内存关键字
+ * 也没有可读原因（真机 121 帧 960² 的失败即此形态）。量化是一次可选的有损增强，
+ * apngasm 母版 out.png 此刻已完整可用；应沿用 OOM 降级路径（跳过量化、保留母版、
+ * 交给 sizeGate 兜体积），而不是把整条转换标红「生成失败 / 中断」。
+ *
+ * 严格只认「无诊断输出的进程级失败」，避免掩盖真正的编码错误：
+ * - 用户取消 / 超时 → 不算，交回上层按中止处理；
+ * - stderr / stdout 任一有内容 → 不算，走原有文本判据或照常抛错；
+ * - signal（SIGKILL/SIGSEGV/…）或数字非零 exitCode → 算；
+ * - 老桥不带 exitCode/signal 时，error 文本为 "Command failed" 也算（本次日志形态）。
+ */
+function isSilentAbnormalExit (err) {
+  if (!err || typeof err !== 'object') return false
+  if (err.cancelled || err.timedOut) return false
+  if (String(err.stdout || '').trim() || String(err.stderr || '').trim()) return false
+  if (err.signal) return true
+  if (typeof err.exitCode === 'number' && err.exitCode !== 0) return true
+  return /^\s*command failed\b/i.test(String(err.err || err.message || ''))
+}
+
 export default function (item, isLossless, store, locale, opts) {
   store.dispatch('editProcess', {
     index: item.index,
@@ -56,16 +78,36 @@ export default function (item, isLossless, store, locale, opts) {
     } else if (item.options.quality.checked) {
       quantArgs.push('--quality=0-' + item.options.quality.value)
     }
-    return action.exec(action.bin('apngquant'), quantArgs, item, store, locale, gateOpts).catch((err) => {
+    // 量化是「可自动降级」的一步：失败先不标红任务（markFail:false），由下面
+    // catch 区分「静默崩溃/OOM → 无损继续」与「真实编码错误 → 手动标失败再抛」。
+    // 否则静默崩溃会先记一条红色「转换失败 / 生成失败」再被降级，日志仍显示报错。
+    // quiet:true 同时抑制 CEP Console 的 4 条 command failed 刷屏。
+    var quantOpts = Object.assign({}, gateOpts || {}, { markFail: false, quiet: true })
+    return action.exec(action.bin('apngquant'), quantArgs, item, store, locale, quantOpts).catch((err) => {
       const detail = String(err && (err.err || err.stderr || err.message) || err)
-      if (!/out of memory|memory allocation|libpng failed/i.test(detail)) {
+      const oom = /out of memory|memory allocation|libpng failed/i.test(detail)
+      const silentExit = oom ? false : isSilentAbnormalExit(err)
+      if (!oom && !silentExit) {
+        // 真实失败（带 stderr / 被取消）：补回原本由 action.exec 做的任务标红
+        var failDetail = detail.replace(/\r/g, '').trim()
+        if (failDetail.length > 600) { failDetail = '…' + failDetail.slice(failDetail.length - 600) }
+        store.dispatch('editProcess', {
+          index: item.index,
+          text: (locale && locale.convertFail) || 'Failed',
+          detail: failDetail,
+          schedule: -1
+        })
         throw err
       }
       // Keep the assembled APNG usable when quantization cannot allocate its
-      // working buffers. Continue with lossless optimization; sizeGate can
-      // still enforce the configured output limit and report an oversized file.
+      // working buffers (OOM) or the child died silently (signal / abnormal exit
+      // with no diagnostic output). Continue with lossless optimization; sizeGate
+      // can still enforce the configured output limit and report an oversized file.
       item.basic.apngQuantSkipped = true
-      appLog.warn('APNG 质量压缩内存不足，改用无损优化继续转换', detail)
+      appLog.warn(
+        oom ? 'APNG 质量压缩内存不足，改用无损优化继续转换' : 'APNG 量化进程异常退出（无诊断输出），改用无损优化继续转换',
+        detail
+      )
       store.dispatch('editProcess', {
         index: item.index,
         text: locale.sizeLimitQuantMemoryFallback || '质量压缩内存不足，改用无损优化继续转换',

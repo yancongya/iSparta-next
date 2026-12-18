@@ -255,11 +255,19 @@ export default function (store, sameOutputPath, locale) {
     }(item))
   }
 
-  // 长序列/大图：压低并发，避免多个 apngquant 同时打爆内存导致假卡死或失败
+  // 长序列/大图：压低并发，避免多个 apngquant 同时打爆内存导致假卡死或失败。
+  // CEP 合成任务在渲染前 fileList 是空的，帧数只在 basic.frameCount 上；若只数
+  // fileList，会在渲染后才暴露出 121 帧却仍按 24 并发启动量化（真机日志「并行数
+  // 24」即此失真）。取两者较大值，让并发在渲染前就按真实帧数收敛。
+  function framesWeightOf (basic) {
+    var b = basic || {}
+    var listLen = (b.fileList && b.fileList.length) || 0
+    var declared = Number(b.frameCount) || 0
+    return Math.max(listLen, declared)
+  }
   var totalFrames = 0
   for (var fi = 0; fi < action.items.length; fi++) {
-    var fl = action.items[fi].basic && action.items[fi].basic.fileList
-    totalFrames += (fl && fl.length) || 0
+    totalFrames += framesWeightOf(action.items[fi].basic)
   }
   var cpuN = Math.max(1, (os.cpus() || [{}]).length)
   var concurrency = cpuN

@@ -134,11 +134,12 @@ function ispartaBuildNestMaps () {
         for (L = 1; L <= it.numLayers; L++) {
             src = it.layer(L).source;
             if (src && src instanceof CompItem) {
-                contains[i].push(src.index);
-                if (!usedIn[src.index]) {
-                    usedIn[src.index] = [];
+                var srcIdx = ispartaProjectIndexOf(src);
+                contains[i].push(srcIdx);
+                if (!usedIn[srcIdx]) {
+                    usedIn[srcIdx] = [];
                 }
-                usedIn[src.index].push(i);
+                usedIn[srcIdx].push(i);
             }
         }
     }
@@ -195,18 +196,6 @@ function ispartaListCompTree () {
     return ispartaListComps();
 }
 
-function ispartaFindCompByIndex (compIndex) {
-    var idx = parseInt(compIndex, 10);
-    if (!isFinite(idx) || idx < 1 || idx > app.project.numItems) {
-        return null;
-    }
-    var it = app.project.item(idx);
-    if (it instanceof CompItem) {
-        return it;
-    }
-    return null;
-}
-
 function ispartaFindCompByName (compName) {
     var name = String(compName || '');
     if (!name) {
@@ -225,6 +214,28 @@ function ispartaFindCompByName (compName) {
         if (it instanceof CompItem && it.name.toLowerCase() === name.toLowerCase()) {
             return it;
         }
+    }
+    return null;
+}
+
+/**
+ * 按 index 定位合成；给了 compName 时，index 命中的合成名对不上（工程增删 item
+ * 导致 1-based 序号漂移）或 index 越界/非合成 → 按名称回退定位，避免误渲别的合成。
+ */
+function ispartaFindCompByIndex (compIndex, compName) {
+    var idx = parseInt(compIndex, 10);
+    var expected = String(compName || '');
+    if (isFinite(idx) && idx >= 1 && idx <= app.project.numItems) {
+        var it = app.project.item(idx);
+        if (it instanceof CompItem) {
+            // 旧调用（未给 expected）保持原语义：认 index 命中的合成
+            if (!expected || it.name === expected) {
+                return it;
+            }
+        }
+    }
+    if (expected) {
+        return ispartaFindCompByName(expected);
     }
     return null;
 }
@@ -257,7 +268,7 @@ function ispartaMatchComps (specs) {
             if (!comp) {
                 continue;
             }
-            idx = comp.index;
+            idx = ispartaProjectIndexOf(comp);
             if (seen[idx]) {
                 continue;
             }
@@ -297,7 +308,7 @@ function ispartaGetSelectedComps () {
         }
         if (!comps.length && ispartaHasActiveComp()) {
             it = app.project.activeItem;
-            comps.push(ispartaCompDescriptor(it, it.index, nest));
+            comps.push(ispartaCompDescriptor(it, ispartaProjectIndexOf(it), nest));
         }
         return ispartaOk({ comps: comps, count: comps.length });
     } catch (e) {
@@ -305,10 +316,10 @@ function ispartaGetSelectedComps () {
     }
 }
 
-/** 定位合成：打开查看器并在工程面板选中 */
-function ispartaRevealCompByIndex (compIndex) {
+/** 定位合成：打开查看器并在工程面板选中（给了 compName 时序号漂移按名回退） */
+function ispartaRevealCompByIndex (compIndex, compName) {
     try {
-        var comp = ispartaFindCompByIndex(compIndex);
+        var comp = ispartaFindCompByIndex(compIndex, compName);
         if (!comp) {
             return ispartaErr('composition not found at index ' + compIndex);
         }
@@ -318,7 +329,7 @@ function ispartaRevealCompByIndex (compIndex) {
         } catch (e2) {
             // selected 不可用时忽略
         }
-        return ispartaOk({ index: comp.index, name: comp.name });
+        return ispartaOk({ index: ispartaProjectIndexOf(comp), name: comp.name });
     } catch (e) {
         return ispartaErr(e);
     }
@@ -330,22 +341,14 @@ function ispartaRevealCompByName (compName) {
         if (!comp) {
             return ispartaErr('composition not found: ' + compName);
         }
-        return ispartaRevealCompByIndex(comp.index);
+        return ispartaRevealCompByIndex(ispartaProjectIndexOf(comp), comp.name);
     } catch (e) {
         return ispartaErr(e);
     }
 }
 
-function ispartaGetCompByIndex (compIndex) {
-    var idx = parseInt(compIndex, 10);
-    if (!isFinite(idx) || idx < 1 || idx > app.project.numItems) {
-        return null;
-    }
-    var it = app.project.item(idx);
-    if (it instanceof CompItem) {
-        return it;
-    }
-    return null;
+function ispartaGetCompByIndex (compIndex, compName) {
+    return ispartaFindCompByIndex(compIndex, compName);
 }
 
 function ispartaGetCompInfo () {
@@ -856,6 +859,7 @@ function ispartaSavePngSequence (theComp, theLocation) {
     }
 
     var renderToken = String(theLocation);
+    var compIndex = ispartaProjectIndexOf(theComp);
     var renderTotal = Math.round(dur / theComp.frameDuration) || 0;
     var RQbackup = ispartaStoreRenderQueue();
     if (RQbackup.length > 0 && RQbackup[RQbackup.length - 1] == 'rendering') {
@@ -863,7 +867,7 @@ function ispartaSavePngSequence (theComp, theLocation) {
         ispartaDispatchRenderProgress({
             phase: 'error',
             token: renderToken,
-            compIndex: theComp.index,
+            compIndex: compIndex,
             compName: theComp.name,
             done: 0,
             total: renderTotal,
@@ -908,7 +912,7 @@ function ispartaSavePngSequence (theComp, theLocation) {
         ispartaDispatchRenderProgress({
             phase: 'start',
             token: renderToken,
-            compIndex: theComp.index,
+            compIndex: compIndex,
             compName: theComp.name,
             done: 0,
             total: renderTotal
@@ -923,7 +927,7 @@ function ispartaSavePngSequence (theComp, theLocation) {
         try { doneStatus = rqItem.status == RQItemStatus.DONE; } catch (eDone) { /* ignore */ }
         if (!doneStatus) {
             ispartaDispatchRenderProgress({
-                phase: 'error', token: renderToken, compIndex: theComp.index, compName: theComp.name,
+                phase: 'error', token: renderToken, compIndex: compIndex, compName: theComp.name,
                 done: 0, total: renderTotal,
                 error: 'render queue did not finish successfully (status=' + statusAfter + ')'
             });
@@ -937,7 +941,7 @@ function ispartaSavePngSequence (theComp, theLocation) {
         ispartaDispatchRenderProgress({
             phase: 'done',
             token: renderToken,
-            compIndex: theComp.index,
+            compIndex: compIndex,
             compName: theComp.name,
             done: renderTotal,
             total: renderTotal
@@ -963,7 +967,7 @@ function ispartaSavePngSequence (theComp, theLocation) {
         ispartaDispatchRenderProgress({
             phase: 'error',
             token: renderToken,
-            compIndex: theComp.index,
+            compIndex: compIndex,
             compName: theComp.name,
             done: 0,
             total: renderTotal,
@@ -998,6 +1002,25 @@ function ispartaExportPngSequenceByIndex (compIndex, location) {
         var comp = ispartaGetCompByIndex(compIndex);
         if (!comp) {
             return ispartaErr('composition not found at index ' + compIndex);
+        }
+        return ispartaExportCompPngSequence(comp, location);
+    } catch (e) {
+        return ispartaErr(e);
+    }
+}
+
+/**
+ * 按 index + 合成名导出 PNG 序列：序号漂移（工程增删 item）时按名回退定位，
+ * 避免「composition not found at index N」把整条任务标失败。
+ */
+function ispartaExportPngSequenceBySpec (compIndex, compName, location) {
+    try {
+        var expected = String(compName || '');
+        var comp = ispartaGetCompByIndex(compIndex, expected);
+        if (!comp) {
+            return ispartaErr(expected
+                ? 'composition not found: ' + expected + ' (index ' + compIndex + ')'
+                : 'composition not found at index ' + compIndex);
         }
         return ispartaExportCompPngSequence(comp, location);
     } catch (e) {
@@ -1095,6 +1118,8 @@ function ispartaExportCompPngSequence (comp, location) {
         path: savedPath,
         folder: parent.fsName,
         compName: compName,
+        resolvedIndex: ispartaProjectIndexOf(comp),
+        resolvedName: comp.name,
         fps: fps,
         frames: frames,
         width: comp.width,

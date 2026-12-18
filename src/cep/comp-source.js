@@ -556,8 +556,11 @@ export function prepareCompSequence (item, opts) {
     onRenderEvent = function (ev) {
       const p = parseRenderEventData(ev)
       if (!p) { return }
-      // 多任务并发：compIndex 明确不匹配则忽略；token 仅在无 compIndex 时作目录前缀辅助过滤
-      if (p.compIndex != null && idx != null && isFinite(idx) && Number(p.compIndex) !== idx) {
+      // 多任务并发：compIndex 明确不匹配则忽略；compIndex 因工程增删 item 漂移时
+      // JSX 会按合成名回退定位，事件里带的是真实序号 → 名字相同也认。
+      const pIdxHit = p.compIndex != null && idx != null && isFinite(idx) && Number(p.compIndex) === idx
+      const pNameHit = p.compIndex != null && p.compName && name && String(p.compName) === String(name)
+      if (p.compIndex != null && idx != null && isFinite(idx) && !pIdxHit && !pNameHit) {
         return
       }
       if (p.token && eventToken && (p.compIndex == null || !isFinite(idx))) {
@@ -594,9 +597,13 @@ export function prepareCompSequence (item, opts) {
   })
 
 
-  const script = isFinite(idx)
-    ? 'ispartaExportPngSequenceByIndex(' + idx + ',' + JSON.stringify(location) + ')'
-    : 'ispartaMatchComps(' + JSON.stringify([{ name: name }]) + ')'
+  // index 可能因工程增删 item 漂移（1-based 序号）：有合成名时走带名校验的入口，
+  // JSX 命中名称不符就按名回退，不再直接「composition not found at index N」。
+  const script = isFinite(idx) && name
+    ? 'ispartaExportPngSequenceBySpec(' + idx + ',' + JSON.stringify(name) + ',' + JSON.stringify(location) + ')'
+    : isFinite(idx)
+      ? 'ispartaExportPngSequenceByIndex(' + idx + ',' + JSON.stringify(location) + ')'
+      : 'ispartaMatchComps(' + JSON.stringify([{ name: name }]) + ')'
   // 主路径：jsx 内 renderQueue（能出 PNG 序列）；渲完统一归一化为 合成名_序号.png。
   // （aerender 后台渲本机挂死，整条链路删除；接受 renderQueue 阻塞。）
   logCompSequence('info', '请求 AE 渲染 PNG 序列', {
@@ -619,6 +626,15 @@ export function prepareCompSequence (item, opts) {
       throw new Error((res && res.error) || 'export comp sequence failed')
     }
     const folder = res.folder || outDir
+    const resolvedIdx = Number(res.resolvedIndex)
+    if (isFinite(idx) && isFinite(resolvedIdx) && resolvedIdx !== idx) {
+      logCompSequence('warn', '合成序号已漂移，已按合成名回退定位', {
+        compName: name,
+        storedCompIndex: idx,
+        resolvedCompIndex: resolvedIdx,
+        resolvedName: res.resolvedName
+      })
+    }
     logCompSequence('info', 'AE 渲染完成，开始收集帧', {
       compName: name,
       folder: folder,
@@ -890,7 +906,7 @@ export const sourceAdapter = {
     const idx = basic && (basic.compIndex != null ? basic.compIndex : basic.index)
     const name = basic && (basic.compName || basic.name)
     if (idx != null && isFinite(Number(idx))) {
-      return evalJson('ispartaRevealCompByIndex(' + Number(idx) + ')')
+      return evalJson('ispartaRevealCompByIndex(' + Number(idx) + ',' + JSON.stringify(String(name || '')) + ')')
     }
     return evalJson('ispartaRevealCompByName(' + JSON.stringify(String(name || '')) + ')')
   },

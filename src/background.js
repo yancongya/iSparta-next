@@ -858,6 +858,9 @@ ipcMain.handle('job:execFile', async (event, command, args, options) => {
       resolve(payload)
     }
     child = childProcess.execFile(command, args || [], opts, (err, stdout, stderr) => {
+      // 子进程异常退出（OOM-kill / 段错误 / 非零退出码）时 stdout+stderr 常为空，
+      // 单看 error.message 只有「Command failed: ...」无法区分原因。把 exitCode /
+      // signal 透传给渲染层，供失败归类与可观测性使用（详见 BRIDGE.md ExecResult）。
       if (err) {
         const msg = String(err.message || err)
         finish({
@@ -865,11 +868,13 @@ ipcMain.handle('job:execFile', async (event, command, args, options) => {
           cancelled: /killed|terminated|abort/i.test(msg),
           timedOut: /timeout|ETIMEDOUT/i.test(msg) || err.code === 'ETIMEDOUT',
           error: msg,
+          exitCode: (typeof err.code === 'number') ? err.code : null,
+          signal: err.signal || null,
           stdout: String(stdout || ''),
           stderr: String(stderr || '')
         })
       } else {
-        finish({ ok: true, stdout: String(stdout || ''), stderr: String(stderr || '') })
+        finish({ ok: true, exitCode: 0, signal: null, stdout: String(stdout || ''), stderr: String(stderr || '') })
       }
     })
     if (child) { runningJobs.add(child) }

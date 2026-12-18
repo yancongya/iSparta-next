@@ -9,7 +9,7 @@
     >{{ $t('selectAll') }}</is-checkbox>
 
     <span class="bar-label">
-      {{ $t('inputItems') }}
+      <span class="bar-label__txt">{{ $t('inputItems') }}</span>
       <b class="bar-count">
         <template v-if="isCepHost">{{ selectedCount }} / {{ itemCount }}</template>
         <is-number-tween v-else :value="itemCount" />
@@ -25,7 +25,7 @@
         <is-icon name="x-circle" size="sm" /><is-number-tween :value="failCount" />
       </span>
       <span v-if="runningCount" class="bar-stat is-running" :title="$t('statRunning')">
-        <is-brand-loader size="xs" :label="$t('statRunning')" /><is-number-tween :value="runningCount" />
+        <is-number-tween :value="runningCount" />
       </span>
     </span>
 
@@ -45,7 +45,8 @@
         :disabled="!canStart"
         @click.stop="startSelected"
       >
-        <is-icon :name="isConverting ? 'loader' : 'play'" :spin="isConverting" size="sm" />
+        <is-brand-loader v-if="isConverting" size="xs" :label="$t('statRunning')" />
+        <is-icon v-else name="play" size="sm" />
       </button>
       <div class="bar-kbd">
         <button

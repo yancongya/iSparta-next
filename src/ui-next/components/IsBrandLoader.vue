@@ -73,13 +73,16 @@ export default {
     height: auto;
   }
 
-  &__static { display: none; }
+  /* 显隐规则必须带 img 前缀（0,2,1）：裸 .is-brandload__static 是 0,1,0，
+     会被上面的 .is-brandload img（0,1,1）压过，导致静态标一直显示、
+     与动画标并排成两个 logo。减少动态分支同理。 */
+  img.is-brandload__static { display: none; }
 }
 
 /* 减少动态：定格在静态品牌标上（与标题栏静态标的观感一致），
    而不是让动画继续跑 —— 系统级偏好要真的生效 */
 @media (prefers-reduced-motion: reduce) {
-  .is-brandload__anim { display: none; }
-  .is-brandload__static { display: block; }
+  .is-brandload img.is-brandload__anim { display: none; }
+  .is-brandload img.is-brandload__static { display: block; }
 }
 </style>

@@ -15,6 +15,7 @@
 | **全量守卫** | `npm test`（全量 L1，纯 Node、几十秒；`--list` 看支数）；过滤 `npm test -- landing`；单支 `node scripts\<名字>.l1.js`。详见 §1.2 |
 | 更新逻辑测试 | `node scripts\updateCheck.l1.js`；fixture：`scripts\fixture-github.js` |
 | APNG 质量链路测试 | `node scripts\apng-quality-chain.l1.js`；验证 apngquant 量化产物接回 apngopt（否则 quality 设值无效） |
+| 量化静默失败守卫 | `node scripts\quant-silent-failure.l1.js`；验证 apngquant 被 OOM-kill / 段错误 / 非零异常码终止（stdout+stderr 全空、error 仅 "Command failed"）时降级无损母版继续而非「生成失败 / 转换中断」，且带诊断输出或 cancelled 的真实失败照常抛出；另守 exitCode/signal 三端透传与并发帧数权重 |
 | 序列导入分组测试 | `node scripts\import-sequence-a02.l1.js`；走真实 `readerFiles` 全链路验证 9 种文件名形态分组（含双重扩展名 `ah16_06.pcx.png`、不从 01 起始、多前缀拆分；自造+自清 fixture） |
 | 预估角标测试 | `node scripts\estimate-badge.l1.js`；验证角标按格式轮换的纯函数（formatLetter / humanSizeCompact / pickEstDetail）与 estimateOutput 分格式明细、逐格式 over 标记 |
 | 色深压缩测试 | `node scripts\palette-compress.l1.js`；验证 `src\util\paletteConfig.js`（档位吸附 / 旧配置回退 quality / 逐级降色数）、apngCompress 色数参数分发、applyStartPlan 色深规划、apng2gif→gifsicle GIF 色深链路（`--colors N` + 失败兜底） |
@@ -124,9 +125,9 @@ node scripts\dev\check.js all                # lint + test + pack + version + ce
 
 | 域 | 守卫 |
 |---|---|
-| 输出 / 转换（17） | `apng-quality-chain` · `comp-output-name` · `comp-tree-columns` · `compare-cycle` · `compare-dialog` · `compression-toggle` · `cross-item-conflict` · `estimate-badge` · `import-format-guard` · `import-sequence-a02` · `mock-convert` · `overwrite-choice` · `palette-compress` · `preserve-bitdepth` · `reset-output-name` · `sizeGate` · `transparent-preview` |
+| 输出 / 转换（20） | `apng-quality-chain` · `comp-index-fallback`（compIndex 是 AE 1-based 序号，工程增删 item 会漂移 → 导出 / 定位必须按合成名回退，不得只报 composition not found at index N；含序号命中同名多合成优先、不误渲漂移后指向的别的合成、进度事件按名兜底；resolvedIndex 必须用工程扫描的 ispartaProjectIndexOf 而非不存在的 comp.index） · `comp-output-name` · `comp-tree-columns` · `compare-cycle` · `compare-dialog` · `compression-toggle` · `cross-item-conflict` · `estimate-badge` · `import-format-guard` · `import-sequence-a02` · `mock-convert` · `overwrite-choice` · `palette-compress` · `preserve-bitdepth` · `quant-silent-failure`（apngquant 静默异常退出——signal / 非零 exitCode / Command failed 空输出——必须降级无损母版而非中断，且失败先不标红（markFail:false/quiet:true）、不留「转换失败」红字；含 exitCode/signal 三端透传与并发帧数权重守卫） · `reset-output-name` · `sizeGate` · `transparent-preview` · `webp-alpha-quality`（cwebp 有损 -q 必须同步 -alpha_q，否则 alpha 重动画在 sizeGate 重压中降 q 不缩体积；保真仍是 -lossless -exact） |
 | 提示 / 交互（4） | `detail-tip-blocks` · `estimate-tip-blocks` · `notice` · `ime-input` |
-| 设置 / 界面（7） | `gs-settings-ui` · `global-frame-rate` · `global-settings-write` · `preview-dev-panel` · `preview-glow-all` · `projectList-menu` · `whatsnew-layout` |
+| 设置 / 界面（9） | `gs-settings-ui` · `global-frame-rate` · `global-settings-write` · `preview-dev-panel` · `preview-glow-all` · `projectList-menu` · `sortbar-narrow-layout`（CEP 窄面板底栏出现成功/失败/运行统计后，右侧播放 + 键盘按钮不得被挤出可视区：进度条可收缩、标签文字省略号、动作按钮贴右） · `switch-goo-fill`（开关启用态为融球异形填充：SVG 模糊 + alpha 阈值滤镜、多色块粘连、每实例独立 filter id、关闭态回缩与 reduced-motion；尺寸保持 36×20） · `whatsnew-layout` |
 | 引导（3） | `onboarding-alpha-welcome` · `onboarding-cep-fit` · `onboarding-host-gate` |
 | 宿主 / 桥 / 调试 / 工具链（10） | `bridge-path-surface` · `cep-bridge-sync`（两份桥源逐字节一致，防手抄漂移） · `cep-scope-resolution`（CEP 安装作用域探测必须同时认 64 位与 (x86) Common Files，防桌面自检误判作用域后在用户级重新播种 → 双副本） · `clipboard-copy-script`（剪贴板复制脚本单一源，防桌面 / CEP 手抄漂移） · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `task-store-key`（任务列表 storage 键按宿主分：桌面 `iSparta-item` / CEP `iSparta-item-cep`，防桌面任务串台显示在 AE 面板） · `toolchain-integrity` |
 | 落地页（3） | `landing-changelog-stats`（版本记录的 功能/修复/文档 计数与语言无关，防英文模式整屏 0）· `landing-demo-single-source` · `landing-hero` |

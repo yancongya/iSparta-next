@@ -128,9 +128,14 @@ processor/*  →  node-env.js（稳定导出）  →  window.ispartaAPI（preloa
 `ExecResult`：
 
 ```ts
-{ ok: true, stdout: string, stderr: string }
-| { ok: false, cancelled: boolean, error: string, stdout: string, stderr: string }
+{ ok: true, exitCode: 0, signal: null, stdout: string, stderr: string }
+| { ok: false, cancelled: boolean, timedOut?: boolean, exitCode: number | null, signal: string | null, error: string, stdout: string, stderr: string }
 ```
+
+`exitCode` / `signal` 用于区分「编码错误」与「子进程被信号终止」：OOM-kill / 段错误时
+`stdout`+`stderr` 常同时为空，`error` 仅有 `Command failed: ...`，此时靠 `signal`
+（如 `SIGKILL`）或非零 `exitCode` 归类。桌面（`background.js`）与 CEP（`cep-bridge.js`，两份源
+`public/lib/` 与 `targets/cep/lib/` 必须同步）同形；mock 桥不执行真实工具，可缺这两字段。
 
 `options` 约定：`maxBuffer` 默认 `64 * 1024 * 1024`；`cwd` 可选（apng2gif / gif2apng / webpmux 依赖）。
 

@@ -26,11 +26,20 @@
     align-items: center;
     gap: var(--is-s-1);
     flex: none;
+    min-width: 0;
     color: var(--is-text-3);
     font-size: var(--is-fs-sm);
   }
 
+  .bar-label__txt {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   .bar-count {
+    flex: none;
     color: var(--is-text);
     font-family: var(--is-mono);
     font-size: var(--is-fs-base);
@@ -204,6 +213,34 @@
 // 窄屏仍保留键盘图标（可点开说明），不再常驻键帽
 // 断点统一见 ui-next/styles/_bp.scss；严格 CEP 注入，不作用于桌面收窄
 @media (max-width: $bp-wide) {
+  html.is-cep .mod-bar {
+    gap: var(--is-s-2);
+
+    // 统计（成功/失败/运行）出现后会顶宽底栏：可压缩的只有标签文字与进度条，
+    // 必须允许它们收缩到 0，否则播放/键盘按钮会被整体挤出可视区。
+    .bar-label {
+      flex: 0 1 auto;
+    }
+
+    .bar-stats {
+      gap: var(--is-s-2);
+    }
+
+    // 给进度条留一点可见宽度；空间不够时先省略标签文字
+    .bar-progress {
+      flex: 1 1 56px;
+      min-width: 28px;
+    }
+
+    .bar-total {
+      min-width: 0;
+    }
+
+    .bar-actions {
+      margin-left: auto;
+    }
+  }
+
   html.is-cep .mod-bar .bar-kbd__panel {
     min-width: 200px;
   }

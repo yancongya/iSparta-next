@@ -27,6 +27,8 @@ function fsSyncExists (p) {
 
 /** CEP 扩展 Id（装机目录名）；getSystemPath 有时只给到 CEP\extensions */
 const CEP_EXT_ID = 'io.github.isparta-next'
+/** dev 模式独立 bundleId（cep-mode.js dev 建的用户级开发位） */
+const CEP_EXT_ID_DEV = CEP_EXT_ID + '.dev'
 
 /**
  * 失败原因摘要（写进 process.detail，供任务/合成树 hover 看「为什么」）。
@@ -55,7 +57,11 @@ function toolSearchBases () {
     push(bp)
     // getSystemPath 有时返回 …\CEP\extensions，工具在 …\extensions\<extId>\ 下
     push(path.join(bp, CEP_EXT_ID))
+    // dev 位是 <extId>.dev；healExtRoot 未认出时 basePath 可能仍是容器目录，
+    // 这里把 .dev 变体也列进候选，避免拼出 …\extensions\ui\bin\<pf> 少一层而 ENOENT
+    push(path.join(bp, CEP_EXT_ID_DEV))
     try { push(path.join(path.dirname(bp), CEP_EXT_ID)) } catch (eP) { /* ignore */ }
+    try { push(path.join(path.dirname(bp), CEP_EXT_ID_DEV)) } catch (eP) { /* ignore */ }
   }
   try {
     if (procEnv && procEnv.cwd) { push(path.join(procEnv.cwd(), 'public')) }
@@ -201,16 +207,25 @@ export default class Action {
     })
     return ipc.invoke('job:execFile', command, cleanArgs, execOptions).then(function(result) {
       if (!result || !result.ok) {
-        console.warn('command failed:', command, cleanArgs)
-        console.warn('stdout:', result && result.stdout)
-        console.warn('stderr:', result && result.stderr)
-        console.warn(result && result.error)
+        // quiet：调用方自己会兜底/记录失败（如 apngquant 静默崩溃转无损降级），
+        // 不往 CEP Console 刷 command failed / stdout / stderr 四条警告。
+        if (!(options && options.quiet)) {
+          console.warn('command failed:', command, cleanArgs)
+          console.warn('stdout:', result && result.stdout)
+          console.warn('stderr:', result && result.stderr)
+          console.warn(result && result.error)
+        }
         // 子进程真正的失败原因常在 stderr；只抛 error.message 会把它丢掉，
         // CEP 日志最终只能显示「Command failed: ...」而无法定位 APNG 编码问题。
         var outputDetails = []
         if (result && result.stderr) { outputDetails.push('stderr: ' + String(result.stderr).trim().slice(-4000)) }
         if (result && result.stdout) { outputDetails.push('stdout: ' + String(result.stdout).trim().slice(-2000)) }
         var errorText = String((result && result.error) || 'command failed')
+        // stdout/stderr 全空时把退出码/信号写进可读文本，否则日志只剩「Command failed」
+        // 无法区分 OOM-kill（signal=SIGKILL / exitCode 异常）与一般编码错误。
+        if (result && (result.exitCode != null || result.signal)) {
+          outputDetails.push('exit: ' + JSON.stringify({ code: result.exitCode == null ? null : result.exitCode, signal: result.signal || null }))
+        }
         if (outputDetails.length) { errorText += '\n' + outputDetails.join('\n') }
         // silent：探测性命令（如 webpmux 取帧到末尾）的预期失败，不写 convertFail、不解锁
         // markFail:false：网关阈值重压的子步骤失败由调用方吞掉并重试，不把任务标红「生成失败」
@@ -231,6 +246,9 @@ export default class Action {
           command: command,
           args: cleanArgs,
           cancelled: !!(result && result.cancelled),
+          timedOut: !!(result && result.timedOut),
+          exitCode: result && result.exitCode,
+          signal: result && result.signal,
           err: errorText,
           stdout: result && result.stdout,
           stderr: result && result.stderr

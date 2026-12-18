@@ -381,8 +381,9 @@
 
   /**
    * 与 background.js job:execFile 同形结果：
-   * 成功 { ok:true, stdout, stderr }
-   * 失败 { ok:false, cancelled?, error, stdout, stderr }
+   * 成功 { ok:true, exitCode:0, signal:null, stdout, stderr }
+   * 失败 { ok:false, cancelled?, exitCode?, signal?, error, stdout, stderr }
+   * 异常退出（OOM-kill/段错误）时 stdout+stderr 常为空，靠 exitCode/signal 归类。
    */
   function execFile (command, args, options) {
     return new Promise(function (resolve) {
@@ -390,6 +391,8 @@
         resolve({
           ok: false,
           error: 'child_process unavailable: need --enable-nodejs',
+          exitCode: null,
+          signal: null,
           stdout: '',
           stderr: ''
         })
@@ -409,6 +412,8 @@
             cancelled: /killed|terminated|abort/i.test(msg),
             timedOut: /timeout|ETIMEDOUT/i.test(msg) || err.code === 'ETIMEDOUT',
             error: msg,
+            exitCode: (typeof (err && err.code) === 'number') ? err.code : null,
+            signal: (err && err.signal) || null,
             stdout: String(stdout || ''),
             stderr: String(stderr || '')
           })
@@ -416,6 +421,8 @@
         }
         resolve({
           ok: true,
+          exitCode: 0,
+          signal: null,
           stdout: String(stdout || ''),
           stderr: String(stderr || '')
         })
