@@ -67,7 +67,7 @@ function run () {
   ok('全局设置使用 header-actions', /#header-actions/.test(gs))
   ok('布局切换按钮存在', /gs-layout-toggle/.test(gs) && /toggleGsAllInOne/.test(gs))
   ok('切换图标 grid/list 双态', /gsAllInOne \? 'grid' : 'list'/.test(gs))
-  ok('切 tab bar 随 allInOne 隐藏', /v-if="!gsAllInOne" class="gs-tabs-bar"/.test(gs))
+  ok('全部一页隐藏分类选项，独立窗仅保留布局图标', /v-if="standalone \|\| !gsAllInOne" class="gs-tabs-bar"/.test(gs) && /<is-segmented\s+v-if="!gsAllInOne"\s+v-model="activeTab"/.test(gs) && /<settings-window-actions v-if="standalone"/.test(gs))
   ok('四个 pane 都带 allInOne 条件', (gs.match(/v-show="gsAllInOne \|\| activeTab ===/g) || []).length === 4)
   ok('布局独立持久化 key', /uiGlobalSettingAllInOne/.test(gs))
   ok('header-actions 样式靠右', /__header-actions/.test(uiscss) && /margin-left:\s*auto/.test(uiscss))
@@ -98,6 +98,9 @@ function run () {
   const oldFocusRule = '&:focus, &:focus-visible { outline: none; box-shadow: var(--is-focus); }'
   ok('负向对照：旧 focus box-shadow 写法无法通过「无焦点环」断言', hasFocusRing(oldFocusRule), oldFocusRule)
 
+  ok('toolbar active fill and off transparent', /background: var\(--is-active\)/.test(toolbarBtnBlock) && /&\.is-off\s*\{\s*background: transparent/.test(toolbarBtnBlock) && /:aria-pressed=/.test(gs))
+
+  ok('standalone has its own normal-width layout and path groups', gsc.includes('@media (min-width: 520px)') && gsc.includes('html.is-cep .setwin--global .gs-dialog') && gs.includes('class=\"gs-path-field\"'))
   // ---- G) CEP 窄面板：压缩 tab 的窄控件不必「一项两行」 ----
   // 通用 CEP stack 是为语言/外观这类分段控件与整宽文案准备的；压缩 tab 的
   // 模式（两段）、压缩质量/抖动（80px 数字框）、开启压缩（checkbox）都是窄控件，

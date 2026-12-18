@@ -40,8 +40,10 @@ ok('④ restore 先删内部 junction 再 rmSync 开发位',
   /fs\.unlinkSync\(p\)/.test(raw) && /fs\.rmSync\(USER_EXT/.test(raw))
 ok('④ restore 不碰系统级（无对 SYSTEM_EXT 的 rm/unlink）',
   !/rmSync\(SYSTEM_EXT/.test(raw) && !/unlinkSync\(SYSTEM_EXT/.test(raw))
-  ok('④ 链接清单含 ui/jsx 与 dev-hmr.html',
-  /LINK_DIRS = \[[^\]]*'ui'[^\]]*'jsx'/.test(raw) && /LINK_FILES = \[[^\]]*'dev-hmr\.html'/.test(raw))
+  ok('④ 链接清单含 ui/jsx 与 dev-hmr.html / dev-hmr-settings.html',
+  /LINK_DIRS = \[[^\]]*'ui'[^\]]*'jsx'/.test(raw) &&
+  /LINK_FILES = \[[^\]]*'dev-hmr\.html'/.test(raw) &&
+  /LINK_FILES = \[[^\]]*'dev-hmr-settings\.html'/.test(raw))
 
 // ---- ⑤ dev 位 version.json（healExtRoot 认真身 → 工具路径不再少一层 bundleId）----
 const ACTION = fs.readFileSync(path.join(ROOT, 'src', 'util', 'processor', 'action.js'), 'utf8')
@@ -106,6 +108,12 @@ if (api) {
     !/<Extension Id="io\.github\.isparta-next"/.test(dev))
   ok('② 菜单名带 DEV 可区分', /<Menu>io\.github\.isparta-next · DEV<\/Menu>/.test(dev))
   ok('② MainPath 指向 dev-hmr.html', /<MainPath>\.\/dev-hmr\.html<\/MainPath>/.test(dev))
+  ok('② 设置窗主条目 ID 同步换成 .dev.settings（两处）',
+    (dev.match(/<Extension Id="io\.github\.isparta-next\.dev\.settings"/g) || []).length === 2 &&
+    !/<Extension Id="io\.github\.isparta-next(?:\.settings)?"/.test(dev))
+  ok('② 设置窗 MainPath 指向 dev-hmr-settings.html（不被主面板替换吞掉）',
+    /<MainPath>\.\/dev-hmr-settings\.html<\/MainPath>/.test(dev) &&
+    (dev.match(/<MainPath>/g) || []).length === 2)
   ok('② Host/RequiredRuntime 等结构原样保留',
     /<Host Name="AEFT" Version="\[15\.0,99\.9\]"\/>/.test(dev) &&
     /<RequiredRuntime Name="CSXS" Version="6\.0"\/>/.test(dev))
@@ -159,31 +167,36 @@ const writers = []
 scanWriters(path.join(ROOT, 'scripts'), writers)
 ok('全仓 scripts 无脚本写入源码/任何 manifest', writers.length === 0, writers)
 
-const launcher = fs.readFileSync(path.join(ROOT, 'targets/cep/dev-hmr.html'), 'utf8')
-const launcherScript = launcher.match(/<script>([\s\S]*?)<\/script>/)[1]
-for (const [label, status, body, event, expected] of [
-  ['HMR 就绪', 200, 'isparta-cep-hmr', 'onload', 'http://127.0.0.1:8082/'],
-  ['其他服务占用端口', 200, 'other service', 'onload', './ui/index.html'],
-  ['探针请求失败', 404, '', 'onload', './ui/index.html'],
-  ['探针超时', 0, '', 'ontimeout', './ui/index.html']
+for (const [file, hmrUrl, builtUrl] of [
+  ['targets/cep/dev-hmr.html', 'http://127.0.0.1:8082/', './ui/index.html'],
+  ['targets/cep/dev-hmr-settings.html', 'http://127.0.0.1:8082/settings.html', './ui/settings.html']
 ]) {
-  const navigations = []
-  let fallbackTimer
-  class Probe {
-    open () {}
-    send () {
-      this.status = status
-      this.responseText = body
-      this[event]()
+  const launcher = fs.readFileSync(path.join(ROOT, file), 'utf8')
+  const launcherScript = launcher.match(/<script>([\s\S]*?)<\/script>/)[1]
+  for (const [label, status, body, event, expected] of [
+    [file + ' HMR 就绪', 200, 'isparta-cep-hmr', 'onload', hmrUrl],
+    [file + ' 其他服务占用端口', 200, 'other service', 'onload', builtUrl],
+    [file + ' 探针请求失败', 404, '', 'onload', builtUrl],
+    [file + ' 探针超时', 0, '', 'ontimeout', builtUrl]
+  ]) {
+    const navigations = []
+    let fallbackTimer
+    class Probe {
+      open () {}
+      send () {
+        this.status = status
+        this.responseText = body
+        this[event]()
+      }
     }
+    vm.runInNewContext(launcherScript, {
+      XMLHttpRequest: Probe,
+      location: { replace: (url) => navigations.push(url) },
+      setTimeout: (callback) => { fallbackTimer = callback }
+    })
+    fallbackTimer()
+    ok(label, navigations.length === 1 && navigations[0] === expected, navigations)
   }
-  vm.runInNewContext(launcherScript, {
-    XMLHttpRequest: Probe,
-    location: { replace: (url) => navigations.push(url) },
-    setTimeout: (callback) => { fallbackTimer = callback }
-  })
-  fallbackTimer()
-  ok(label, navigations.length === 1 && navigations[0] === expected, navigations)
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

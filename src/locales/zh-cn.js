@@ -1,4 +1,8 @@
 module.exports = {
+    "saveTaskSettings": "保存设置",
+    "settingsWindowAlreadyOpen": "请先关闭当前设置窗，再打开其他设置。",
+    "settingsWindowTimeout": "独立设置窗连接失败，请关闭窗口后重试。",
+    "settingsDraftStale": "任务已发生变化或正在执行，未保存本次修改，请取消后重新打开。",
     "uploadTips": "将文件拖入或点击打开",
     "uploadRule": "点击选择目录，Ctrl + 点击选择文件，也可粘贴或拖入文件（支持 PNG 序列、APNG、WEBP、GIF）",
     "uploadCompTips": "点「刷新 · 合成树」读取合成",
@@ -30,7 +34,7 @@ module.exports = {
     "filenameSuffix":"文件名后缀",
     // setting / global setting 顶部固定分类
     "settingTabBasic": "基础",
-    "settingTabOutput": "路径",
+    "settingTabOutput": "输出",
     "settingTabAnimation": "动画",
     "settingTabCompression": "压缩",
     "globalTabGeneral": "常规",
@@ -402,6 +406,10 @@ module.exports = {
     "installationCepLocation":"AE 扩展位置",
     "installationCepAbsent":"未检测到已安装的 AE 扩展",
     "installationOpenPackage":"打开安装向导",
+    "installationOpenFolder":"打开安装目录",
+    "installationOpenDirFailed":"无法打开安装目录。",
+    "installationOpenDesktop":"打开桌面版",
+    "installationOpenDesktopFailed":"无法启动桌面版。",
     "installationOpenFailed":"无法启动安装向导。请用新版安装包覆盖安装后重试。",
     "aboutVersionTip":"更新说明",
     "aboutReleaseNotes":"更新日志",

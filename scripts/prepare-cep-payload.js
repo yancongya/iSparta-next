@@ -104,6 +104,20 @@ function stageVersionJson (stagedBins) {
   }))
 }
 
+// CI runs L1 before build; only here, after build:cep, check generated assets.
+function validateBuiltSettingsUI () {
+  if (!fs.existsSync(path.join(srcCep, 'ui', 'settings.html'))) {
+    fail('缺少 CEP 独立设置窗构建产物，请先运行 npm run build:cep')
+  }
+  for (const bridge of ['cs.js', 'cep-bridge.js']) {
+    const source = path.join(root, 'public', 'lib', bridge)
+    const built = path.join(srcCep, 'ui', 'lib', bridge)
+    if (!fs.existsSync(built) || !fs.readFileSync(source).equals(fs.readFileSync(built))) {
+      fail('CEP UI 桥构建产物过期：' + bridge + '，请先运行 npm run build:cep')
+    }
+  }
+}
+
 function main () {
   if (!fs.existsSync(path.join(srcCep, 'CSXS', 'manifest.xml'))) {
     fail('缺少 targets/cep/CSXS/manifest.xml')
@@ -112,6 +126,7 @@ function main () {
     fail('缺少 targets/cep/index.html')
   }
 
+  validateBuiltSettingsUI()
   fs.rmSync(outRoot, { recursive: true, force: true })
   fs.mkdirSync(outExt, { recursive: true })
 
@@ -120,6 +135,7 @@ function main () {
     if (SKIP_COPY.has(name)) continue
     // bin 由 stageBinaries 重新挑选，避免空 README 以外的残留
     if (name === 'bin') continue
+    if (name === 'dev-hmr.html' || name === 'dev-hmr-settings.html') continue
     // 顶层 install 只由 stageInstallHelpers 从 public/install 播种，
     // 不从 targets/cep 拷，防止两处内容漂移
     if (name === 'install') continue

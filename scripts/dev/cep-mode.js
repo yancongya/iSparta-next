@@ -46,7 +46,7 @@ const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 
 // 开发位中要做成「指向源码」的项。目录用 junction，散文件用 hardlink（同盘）或 copy。
 const LINK_DIRS = ['ui', 'jsx', 'lib', 'bin', 'css', 'js']
-const LINK_FILES = ['index.html', 'dev-hmr.html']
+const LINK_FILES = ['index.html', 'dev-hmr.html', 'dev-hmr-settings.html']
 
 // Windows 上 Node 不能直接 spawn .cmd（CVE-2024-27980），必须过 shell —— AGENTS §1.1
 function spawnTool (cmd, args, opts) {
@@ -128,8 +128,9 @@ function buildDevManifest () {
   out = out.split(EXT_ID).join(DEV_EXT_ID)
   // 菜单名：AE 扩展菜单里显示为可区分的条目
   out = out.replace(/<Menu>[^<]*<\/Menu>/, '<Menu>' + EXT_ID + ' · DEV</Menu>')
-  // 开发位入口：dev-hmr.html（探测 8082，不可达回退 ui/index.html）
-  out = out.replace(/<MainPath>[^<]*<\/MainPath>/, '<MainPath>./dev-hmr.html</MainPath>')
+  // 开发位入口：主面板 / 设置窗各走自己的 HMR 探测页（不可达分别回退 ui/index.html 与 ui/settings.html）
+  out = out.replace(/<MainPath>\.\/ui\/index\.html<\/MainPath>/, '<MainPath>./dev-hmr.html</MainPath>')
+  out = out.replace(/<MainPath>\.\/ui\/settings\.html<\/MainPath>/, '<MainPath>./dev-hmr-settings.html</MainPath>')
   return out
 }
 

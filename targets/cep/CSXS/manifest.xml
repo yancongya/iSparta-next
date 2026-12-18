@@ -6,6 +6,7 @@
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <ExtensionList>
         <Extension Id="io.github.isparta-next" Version="0.1.0"/>
+        <Extension Id="io.github.isparta-next.settings" Version="0.1.0"/>
     </ExtensionList>
     <ExecutionEnvironment>
         <HostList>
@@ -36,21 +37,51 @@
                     <Menu>iSparta-next</Menu>
                     <Geometry>
                         <Size>
-                            <Width>520</Width>
                             <Height>560</Height>
+                            <Width>520</Width>
                         </Size>
-                        <MinSize>
-                            <Width>480</Width>
-                            <Height>420</Height>
-                        </MinSize>
                         <MaxSize>
-                            <Width>720</Width>
                             <Height>900</Height>
+                            <Width>720</Width>
                         </MaxSize>
+                        <MinSize>
+                            <Height>420</Height>
+                            <Width>480</Width>
+                        </MinSize>
+                    </Geometry>
+                </UI>
+            </DispatchInfo>
+        </Extension>
+        <Extension Id="io.github.isparta-next.settings">
+            <DispatchInfo>
+                <Resources>
+                    <MainPath>./ui/settings.html</MainPath>
+                    <ScriptPath>./jsx/hostscript.jsx</ScriptPath>
+                    <CEFCommandLine>
+                        <Parameter>--enable-nodejs</Parameter>
+                    </CEFCommandLine>
+                </Resources>
+                <Lifecycle>
+                    <AutoVisible>true</AutoVisible>
+                </Lifecycle>
+                <UI>
+                    <Type>Modeless</Type>
+                    <Geometry>
+                        <Size>
+                            <Height>500</Height>
+                            <Width>640</Width>
+                        </Size>
+                        <MaxSize>
+                            <Height>800</Height>
+                            <Width>1024</Width>
+                        </MaxSize>
+                        <MinSize>
+                            <Height>320</Height>
+                            <Width>420</Width>
+                        </MinSize>
                     </Geometry>
                 </UI>
             </DispatchInfo>
         </Extension>
     </DispatchInfoList>
 </ExtensionManifest>
-

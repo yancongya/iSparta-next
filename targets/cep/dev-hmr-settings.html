@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>iSparta-next CEP Settings</title>
+    <script>
+      // 独立设置窗的开发入口（Modeless 子扩展的 MainPath）：先探测 dev server（HMR 8082），
+      // 可达才跳到 settings.html；不可达回退到同目录已构建的 ui/settings.html。
+      // 与 dev-hmr.html 同一套判据，避免 HMR 停掉后设置窗变死页。
+      var navigated = false
+      function goHmr () { navigated = true; location.replace('http://127.0.0.1:8082/settings.html') }
+      function goBuilt () { navigated = true; location.replace('./ui/settings.html') }
+      try {
+        var probe = new XMLHttpRequest()
+        probe.open('GET', 'http://127.0.0.1:8082/dev-hmr-probe?t=' + Date.now(), true)
+        probe.timeout = 1500
+        probe.onload = function () {
+          if (probe.status === 200 && probe.responseText === 'isparta-cep-hmr') goHmr()
+          else goBuilt()
+        }
+        probe.onerror = probe.ontimeout = function () { goBuilt() }
+        probe.send()
+      } catch (e) { goBuilt() }
+      setTimeout(function () { if (!navigated) goBuilt() }, 1600)
+    </script>
+  </head>
+  <body style="font:14px/1.5 sans-serif;padding:24px">
+    正在连接开发服务器（HMR 8082 / settings）…<br />
+    若开发服务未启动，将自动回退到已构建版本；<br />
+    彻底切回真实版请运行 <code>node scripts/dev/cep-mode.js restore</code>
+  </body>
+</html>

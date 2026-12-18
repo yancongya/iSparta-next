@@ -7,7 +7,7 @@
  * ipc.invoke 支持的 channel：
  *   job:execFile / job:cancelAll / get-app-path
  *   updater:meta / updater:http / updater:download / updater:downloadState
- *   updater:cancelDownload / updater:runInstaller / shell:openExternal
+ *   updater:cancelDownload / updater:runInstaller / updater:installationInfo / updater:openInstaller / updater:openDesktop / shell:openExternal
  * 更新判定与文案都在渲染层（src/util/updateCheck + cepUpdater），桥只做网络与落盘。
  *
  * 优先 Node（manifest 已开 --enable-nodejs），缺失时用 window.cep.fs 兜底。
@@ -631,6 +631,8 @@
   var dlReq = null
   var dlStream = null
   var dlHash = null
+  var dlExpectedSha512 = ''
+  var openingWizard = false
   var installState = { status: 'idle', detail: '', version: '', cep: '', error: '' }
   var installResultPath = ''
 
@@ -765,6 +767,7 @@
     dl.total = Number(o.total) || 0
     dl.file = dest
     dl.verified = false
+    dlExpectedSha512 = ''
     dl.startedAt = Date.now()
     dlHash = nodeCrypto.createHash('sha512')
 
@@ -808,6 +811,7 @@
           dl.downloaded = true
           dl.progress = 100
           dl.verified = !!expected
+          dlExpectedSha512 = expected
           dl.total = dl.received
         })
       })
@@ -913,6 +917,131 @@
     }
   }
 
+
+  // Maintenance is intentionally separate from runInstaller: never creates a
+  // self-update marker, adds /S, starts a download, or installs automatically.
+  function realCepRoot () {
+    if (!hasNode || typeof window === 'undefined' || !window.__adobe_cep__) return ''
+    var root = extensionAppPath()
+    return root && existsSync(nodePath.join(root, 'CSXS', 'manifest.xml')) ? root : ''
+  }
+  function regularFile (file) {
+    try { var stat = nodeFs.statSync(file); return stat.isFile() && stat.size > 0 } catch (e) { return false }
+  }
+  function registeredWindowsLocations () {
+    // electron-builder's stable NSIS app GUID for io.github.isparta-next.
+    // Exact registry keys only; no PATH, Downloads or recursive disk search.
+    var key = 'a0e64980-30c2-5695-adb4-85849d1b6e17'
+    var keys = ['HKLM:\\SOFTWARE\\'+key, 'HKLM:\\SOFTWARE\\WOW6432Node\\'+key, 'HKCU:\\SOFTWARE\\'+key]
+    var ps = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; @(" +
+      keys.map(function (k) { return "(Get-ItemProperty -LiteralPath '"+k+"')" }).join(';') +
+      ") | Select-Object InstallLocation,CepCommonPath,CepUserPath | ConvertTo-Json -Compress"
+    return execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 5000, windowsHide: true }).then(function (r) {
+      try {
+        if (!r.ok || !r.stdout.trim()) return []
+        var v = JSON.parse(r.stdout)
+        return Array.isArray(v) ? v : [v]
+      } catch (e) { return [] }
+    })
+  }
+  function installedMaintenance (root, records) {
+    var found = []
+    ;(records || []).forEach(function (r) {
+      var dir = String((r && r.InstallLocation) || '')
+      if (!/^[A-Za-z]:[\\/]/.test(dir)) return
+      dir = nodePath.resolve(dir)
+      var file = nodePath.join(dir, 'maintenance-setup.exe')
+      if (!regularFile(nodePath.join(dir, 'Uninstall iSparta-next.exe'))) return
+      if (found.some(function (it) { return it.dir.toLowerCase() === dir.toLowerCase() })) return
+      var matches = [r.CepCommonPath, r.CepUserPath].some(function (p) {
+        return p && nodePath.resolve(p).toLowerCase() === nodePath.resolve(root).toLowerCase()
+      })
+      found.push({ dir: dir, desktop: regularFile(nodePath.join(dir, 'isparta-next.exe')) ? dir : '',
+        file: regularFile(file) ? file : '', matches: matches })
+    })
+    var match = found.filter(function (x) { return x.matches })
+    return match.length === 1 ? match[0] : found.length === 1 ? found[0] : null
+  }
+  function verifiedWizardCandidate () {
+    if (dl.active || installSnapshot().status === 'installing' || !dl.downloaded || !dl.verified ||
+        !dlExpectedSha512 || !regularFile(dl.file) || existsSync(dl.file + '.self-update')) return ''
+    var ext = process.platform === 'win32' ? '.exe' : process.platform === 'darwin' ? '.pkg' : ''
+    return ext && nodePath.extname(dl.file).toLowerCase() === ext ? dl.file : ''
+  }
+  function installationDetails () {
+    var root = realCepRoot()
+    var info = { appPath: root, desktop: '', cep: root ? [root] : [], canOpenInstaller: false, canOpenDesktop: false }
+    if (!root) return Promise.resolve({ info: info, candidate: '', verified: false })
+    var downloaded = verifiedWizardCandidate()
+    function finish (retained) {
+      if (retained) info.desktop = retained.desktop || ''
+      info.canOpenDesktop = !!info.desktop
+      var candidate = downloaded || (retained && retained.file) || ''
+      info.canOpenInstaller = !!candidate && !dl.active && installSnapshot().status !== 'installing'
+      return { info: info, candidate: info.canOpenInstaller ? candidate : '', verified: !!downloaded }
+    }
+    if (process.platform === 'win32') return registeredWindowsLocations().then(function (rs) { return finish(installedMaintenance(root, rs)) })
+    if (process.platform === 'darwin') {
+      var apps = ['/Applications/iSparta-next.app', nodePath.join(nodeOs.homedir(), 'Applications', 'iSparta-next.app')]
+      var app = apps.find(function (dir) { return regularFile(nodePath.join(dir, 'Contents', 'MacOS', 'isparta-next')) })
+      return Promise.resolve(finish({ desktop: app || '', file: '' }))
+    }
+    return Promise.resolve(finish(null))
+  }
+  function hashWizardFile (file) {
+    return new Promise(function (resolve, reject) {
+      var hash = require('crypto').createHash('sha512')
+      var stream = nodeFs.createReadStream(file)
+      stream.on('data', function (chunk) { hash.update(chunk) })
+      stream.on('error', reject)
+      stream.on('end', function () { resolve(hash.digest('base64')) })
+    })
+  }
+  function openMaintenanceWizard () {
+    if (openingWizard || dl.active || installSnapshot().status === 'installing') return Promise.resolve({ ok: false, reason: 'busy' })
+    openingWizard = true
+    return installationDetails().then(function (details) {
+      if (!details.candidate) return { ok: false, reason: 'installer-unavailable' }
+      var file = details.candidate
+      // Copy outside of the installation folder, as the desktop maintenance
+      // action does; its installer may replace that folder itself.
+      var dir = nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'isparta-maintenance-'))
+      var copy = nodePath.join(dir, nodePath.basename(file))
+      nodeFs.copyFileSync(file, copy)
+      var verify = details.verified ? hashWizardFile(copy).then(function (digest) { return digest === dlExpectedSha512 }) : Promise.resolve(true)
+      return verify.then(function (valid) {
+        if (!valid) return { ok: false, reason: 'installer-not-verified' }
+        if (process.platform === 'win32') {
+          // Explicit interactive launch only, using ShellExecute/UAC. No /S.
+          var quoted = "'" + copy.replace(/'/g, "''") + "'"
+          var command = "$ErrorActionPreference='Stop'; Start-Process -FilePath " + quoted + " -Verb RunAs"
+          return execFile('powershell.exe', ['-NoProfile', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')], { timeout: 120000, windowsHide: true })
+        }
+        return execFile('/usr/bin/open', [copy], { timeout: 120000 })
+      })
+    }).catch(function (e) { return { ok: false, reason: String(e && e.message || e) } })
+      .then(function (r) { openingWizard = false; return r })
+  }
+
+
+  // Resolve the registered desktop path again at click time; never accept a
+  // renderer-supplied executable, arbitrary arguments, or elevate the app.
+  function openInstalledDesktop () {
+    return installationDetails().then(function (details) {
+      var dir = details.info.desktop
+      if (!details.info.canOpenDesktop || !dir) return { ok: false, reason: 'desktop-unavailable' }
+      if (process.platform === 'win32') {
+        var file = nodePath.join(dir, 'isparta-next.exe')
+        if (!regularFile(file)) return { ok: false, reason: 'desktop-unavailable' }
+        var quoted = "'" + file.replace(/'/g, "''") + "'"
+        var command = "$ErrorActionPreference='Stop'; Start-Process -FilePath " + quoted
+        return execFile('powershell.exe', ['-NoProfile', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')], { timeout: 10000, windowsHide: true })
+      }
+      if (process.platform === 'darwin') return execFile('/usr/bin/open', [dir], { timeout: 10000 })
+      return { ok: false, reason: 'desktop-unavailable' }
+    }).catch(function (e) { return { ok: false, reason: String(e && e.message || e) } })
+  }
+
   var ipc = {
     invoke: function (channel) {
       var rest = Array.prototype.slice.call(arguments, 1)
@@ -928,6 +1057,15 @@
         return Promise.resolve({ ok: true, killed: n })
       }
       // ---- 更新链路（详见上方「更新链路」注释块）----
+      if (channel === 'updater:installationInfo') {
+        return installationDetails().then(function (r) { return r.info })
+      }
+      if (channel === 'updater:openDesktop') {
+        return openInstalledDesktop()
+      }
+      if (channel === 'updater:openInstaller') {
+        return openMaintenanceWizard()
+      }
       if (channel === 'updater:meta') {
         return updateMeta()
       }

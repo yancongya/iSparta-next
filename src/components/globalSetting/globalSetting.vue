@@ -7,7 +7,11 @@
       panel-class="gs-panel"
       root-class="gs-dialog"
       :close-on-click-modal="false"
+      :to-body="!standalone"
+      :show-close="!standalone"
+      :hide-header="standalone"
       @open="resetVarible"
+      @close="onDialogClose"
     >
       <!-- 标题栏布局切换（与任务设置同一套：分类标签 ↔ 全部一页），两端通用 -->
       <template #header-actions>
@@ -22,19 +26,22 @@
           <is-icon :name="gsAllInOne ? 'grid' : 'list'" size="sm" />
         </button>
       </template>
-      <is-form v-if="setting">
+      <is-form v-if="setting" :class="{ 'gs-all-in-one': gsAllInOne }">
         <!-- 顶部固定分类条：全部设置模式下隐藏；CEP 窄面板自动切成纯图标（样式见 globalSetting.scss） -->
-        <div v-if="!gsAllInOne" class="gs-tabs-bar">
+        <div v-if="standalone || !gsAllInOne" class="gs-tabs-bar" :class="{ 'setwin-nav': standalone }">
           <is-segmented
+            v-if="!gsAllInOne"
             v-model="activeTab"
             class="gs-tabs"
             size="sm"
             :options="tabOptions"
           />
+          <settings-window-actions v-if="standalone" :all-in-one="gsAllInOne" @toggle="toggleGsAllInOne" />
         </div>
 
         <!-- 常规 -->
-        <div v-show="gsAllInOne || activeTab === 'general'" class="gs-pane">
+        <div v-show="gsAllInOne || activeTab === 'general'" class="gs-pane gs-pane--general">
+        <h3 v-if="standalone && gsAllInOne" class="setwin-pane-title">{{ $t('globalTabGeneral') }}</h3>
         <is-form-item :label="$t('language')">
           <is-segmented v-model="setting.language" :options="languages" size="sm" />
         </is-form-item>
@@ -91,9 +98,8 @@
           <em class="hint">{{ $t('configStorageHint') }}</em>
         </is-form-item>
 
-        <!-- 工具栏：与顶栏 / 中栏同一份注册表（toolbarRegistry）。按钮并排、视觉沿用 ib-rail__btn，
-             点一下切换显隐（半透明 = 已隐藏），拖拽换顺序。固定项不进列表，数据层也不认关闭 -->
-        <is-form-item :label="$t('toolbarSetting')">
+        <!-- 工具栏：启用填充、关闭透明灰；点选切换显隐，拖拽调整顺序。 -->
+        <is-form-item class="gs-toolbar-field" :label="$t('toolbarSetting')">
           <div class="gs-toolbar">
             <button
               v-for="(it, idx) in toolbarItems"
@@ -102,6 +108,7 @@
               class="gs-toolbar__btn"
               :class="['gs-toolbar__btn--' + it.id, { 'is-off': toolbarEnabled[it.id] === false, 'is-dragging': toolbarDragIdx === idx, 'is-over': toolbarOverIdx === idx && toolbarDragIdx !== idx }]"
               :title="$t(it.labelKey || it.titleKey)"
+              :aria-pressed="String(toolbarEnabled[it.id] !== false)"
               draggable="true"
               @dragstart="onToolbarDragStart(idx, $event)"
               @dragover.prevent="toolbarOverIdx = idx"
@@ -121,8 +128,134 @@
         </is-form-item>
         </div><!-- /常规 -->
 
+        <!-- 输出 -->
+        <div v-show="gsAllInOne || activeTab === 'output'" class="gs-pane gs-pane--output">
+        <h3 v-if="standalone && gsAllInOne" class="setwin-pane-title">{{ $t('globalTabOutput') }}</h3>
+        <!-- 默认输出格式：与右侧输出设置同一组控件，写回 globalSetting.options.outputFormat；
+             色深路线下 WEBP 置灰（WebP 无色数概念，保持 quality 编码） -->
+        <is-form-item :label="$t('defaultOutputFormat')">
+          <is-checkbox-group v-model="defaultFormats" class="gs-formats">
+            <is-checkbox
+              v-for="f in formatStatic"
+              :key="f"
+              :label="f"
+              :disabled="isColorsMode && f === 'WEBP'"
+              v-tip="isColorsMode && f === 'WEBP' ? $t('webpNoColorsTip') : ''"
+            />
+          </is-checkbox-group>
+          <p class="gs-hint">{{ $t('defaultOutputFormatTip') }}</p>
+        </is-form-item>
+        <is-form-item class="gs-filename-suffix" :label="$t('filenameSuffix')">
+          <is-input v-model="setting.options.outputSuffix" class="is-input--fluid" :maxlength="10" />
+        </is-form-item>
+
+        <is-form-item class="gs-path-field" :label="$t('outputTo')">
+          <div class="gs-path">
+            <!-- 与输出设置同一套：预设只填模板，变量路径可编辑，胶囊点击插入 -->
+            <is-preset-bar
+              :presets="presetItems"
+              :active-id="gsPreset"
+              :ctx="demoCtx"
+              :current-template="setting.options.outputTo.template"
+              @apply="onGsPresetApply"
+              @save="onGsPresetSave"
+              @reset="onGsPresetReset"
+              @remove="onGsPresetRemove"
+            />
+            <path-vars
+              v-model="setting.options.outputTo.template"
+              :ctx="demoCtx"
+              class="gs-path__vars"
+              @insert="insertGsVariable"
+            >
+              <button
+                slot="append"
+                type="button"
+                class="pv__bookmark"
+                :class="{ 'is-on': bookmarkOpen }"
+                v-tip="$t('presetSaveTip')"
+                :aria-label="$t('presetSaveTip')"
+                @click.stop="bookmarkOpen = !bookmarkOpen"
+              ><is-icon name="bookmark" size="sm" /></button>
+            </path-vars>
+            <div v-if="bookmarkOpen" class="bookmark-row bookmark-row--gs">
+              <is-input
+                v-model="bookmarkLabel"
+                class="bookmark-row__in"
+                size="sm"
+                :placeholder="$t('presetNamePh')"
+                :maxlength="16"
+                @keyup.enter.native="confirmGsBookmark"
+                @keyup.esc.native="bookmarkOpen = false"
+              />
+              <button type="button" class="bookmark-row__ok" :aria-label="$t('confirm')" @click.stop="confirmGsBookmark">
+                <is-icon name="check" size="xs" />
+              </button>
+              <button type="button" :aria-label="$t('cancel')" @click.stop="bookmarkOpen = false">
+                <is-icon name="close" size="xs" />
+              </button>
+            </div>
+          </div>
+          <p class="gs-hint">{{ $t('outputToCustomHint') }}</p>
+        </is-form-item>
+
+        <!-- 序列帧目录（仅 CEP）：与输出路径同结构，独立预设；只决定中间帧渲到哪 -->
+        <is-form-item v-if="isCep" class="gs-path-field" :label="$t('seqDirTitle')">
+          <div class="gs-path">
+            <is-preset-bar
+              :presets="seqPresetItems"
+              :active-id="seqPresetActiveId"
+              :ctx="demoCtx"
+              :current-template="gsSeqDirTemplate"
+              @apply="onSeqPresetApply"
+              @save="onSeqPresetSave"
+              @reset="onSeqPresetReset"
+              @remove="onSeqPresetRemove"
+            />
+            <path-vars
+              v-model="gsSeqDirTemplate"
+              :ctx="demoCtx"
+              :placeholder="$t('seqDirTemplatePh')"
+              var-scope="seq"
+              class="gs-path__vars"
+              @insert="insertGsSeqVariable"
+            >
+              <button
+                slot="append"
+                type="button"
+                class="pv__bookmark"
+                :class="{ 'is-on': seqBookmarkOpen }"
+                v-tip="$t('presetSaveTip')"
+                :aria-label="$t('presetSaveTip')"
+                @click.stop="seqBookmarkOpen = !seqBookmarkOpen"
+              ><is-icon name="bookmark" size="sm" /></button>
+            </path-vars>
+            <div v-if="seqBookmarkOpen" class="bookmark-row bookmark-row--gs">
+              <is-input
+                v-model="seqBookmarkLabel"
+                class="bookmark-row__in"
+                size="sm"
+                :placeholder="$t('presetNamePh')"
+                :maxlength="16"
+                @keyup.enter.native="confirmSeqBookmark"
+                @keyup.esc.native="seqBookmarkOpen = false"
+              />
+              <button type="button" class="bookmark-row__ok" :aria-label="$t('confirm')" @click.stop="confirmSeqBookmark">
+                <is-icon name="check" size="xs" />
+              </button>
+              <button type="button" :aria-label="$t('cancel')" @click.stop="seqBookmarkOpen = false">
+                <is-icon name="close" size="xs" />
+              </button>
+            </div>
+          </div>
+          <p class="gs-hint">{{ $t('seqDirHint') }}</p>
+        </is-form-item>
+
+        </div><!-- /输出 -->
+
         <!-- 压缩 -->
-        <div v-show="gsAllInOne || activeTab === 'compression'" class="gs-pane">
+        <div v-show="gsAllInOne || activeTab === 'compression'" class="gs-pane gs-pane--compression">
+        <h3 v-if="standalone && gsAllInOne" class="setwin-pane-title">{{ $t('globalTabCompression') }}</h3>
         <is-form-item :label="$t('fps')">
           <is-input v-model="setting.options.frameRate" type="number" class="w-80" :max="100" :min="0" number />
           <em class="hint">0-100</em>
@@ -195,130 +328,6 @@
           </div>
         </div>
 
-        <!-- 默认输出格式：与右侧输出设置同一组控件，写回 globalSetting.options.outputFormat；
-             色深路线下 WEBP 置灰（WebP 无色数概念，保持 quality 编码） -->
-        <is-form-item :label="$t('defaultOutputFormat')">
-          <is-checkbox-group v-model="defaultFormats" class="gs-formats">
-            <is-checkbox
-              v-for="f in formatStatic"
-              :key="f"
-              :label="f"
-              :disabled="isColorsMode && f === 'WEBP'"
-              v-tip="isColorsMode && f === 'WEBP' ? $t('webpNoColorsTip') : ''"
-            />
-          </is-checkbox-group>
-          <p class="gs-hint">{{ $t('defaultOutputFormatTip') }}</p>
-        </is-form-item>
-        </div><!-- /压缩 -->
-
-        <!-- 输出 -->
-        <div v-show="gsAllInOne || activeTab === 'output'" class="gs-pane">
-        <is-form-item :label="$t('filenameSuffix')">
-          <is-input v-model="setting.options.outputSuffix" class="is-input--fluid" :maxlength="10" />
-        </is-form-item>
-
-        <is-form-item :label="$t('outputTo')">
-          <div class="gs-path">
-            <!-- 与输出设置同一套：预设只填模板，变量路径可编辑，胶囊点击插入 -->
-            <is-preset-bar
-              :presets="presetItems"
-              :active-id="gsPreset"
-              :ctx="demoCtx"
-              :current-template="setting.options.outputTo.template"
-              @apply="onGsPresetApply"
-              @save="onGsPresetSave"
-              @reset="onGsPresetReset"
-              @remove="onGsPresetRemove"
-            />
-            <path-vars
-              v-model="setting.options.outputTo.template"
-              :ctx="demoCtx"
-              class="gs-path__vars"
-              @insert="insertGsVariable"
-            >
-              <button
-                slot="append"
-                type="button"
-                class="pv__bookmark"
-                :class="{ 'is-on': bookmarkOpen }"
-                v-tip="$t('presetSaveTip')"
-                :aria-label="$t('presetSaveTip')"
-                @click.stop="bookmarkOpen = !bookmarkOpen"
-              ><is-icon name="bookmark" size="sm" /></button>
-            </path-vars>
-            <div v-if="bookmarkOpen" class="bookmark-row bookmark-row--gs">
-              <is-input
-                v-model="bookmarkLabel"
-                class="bookmark-row__in"
-                size="sm"
-                :placeholder="$t('presetNamePh')"
-                :maxlength="16"
-                @keyup.enter.native="confirmGsBookmark"
-                @keyup.esc.native="bookmarkOpen = false"
-              />
-              <button type="button" class="bookmark-row__ok" :aria-label="$t('confirm')" @click.stop="confirmGsBookmark">
-                <is-icon name="check" size="xs" />
-              </button>
-              <button type="button" :aria-label="$t('cancel')" @click.stop="bookmarkOpen = false">
-                <is-icon name="close" size="xs" />
-              </button>
-            </div>
-          </div>
-          <p class="gs-hint">{{ $t('outputToCustomHint') }}</p>
-        </is-form-item>
-
-        <!-- 序列帧目录（仅 CEP）：与输出路径同结构，独立预设；只决定中间帧渲到哪 -->
-        <is-form-item v-if="isCep" :label="$t('seqDirTitle')">
-          <div class="gs-path">
-            <is-preset-bar
-              :presets="seqPresetItems"
-              :active-id="seqPresetActiveId"
-              :ctx="demoCtx"
-              :current-template="gsSeqDirTemplate"
-              @apply="onSeqPresetApply"
-              @save="onSeqPresetSave"
-              @reset="onSeqPresetReset"
-              @remove="onSeqPresetRemove"
-            />
-            <path-vars
-              v-model="gsSeqDirTemplate"
-              :ctx="demoCtx"
-              :placeholder="$t('seqDirTemplatePh')"
-              var-scope="seq"
-              class="gs-path__vars"
-              @insert="insertGsSeqVariable"
-            >
-              <button
-                slot="append"
-                type="button"
-                class="pv__bookmark"
-                :class="{ 'is-on': seqBookmarkOpen }"
-                v-tip="$t('presetSaveTip')"
-                :aria-label="$t('presetSaveTip')"
-                @click.stop="seqBookmarkOpen = !seqBookmarkOpen"
-              ><is-icon name="bookmark" size="sm" /></button>
-            </path-vars>
-            <div v-if="seqBookmarkOpen" class="bookmark-row bookmark-row--gs">
-              <is-input
-                v-model="seqBookmarkLabel"
-                class="bookmark-row__in"
-                size="sm"
-                :placeholder="$t('presetNamePh')"
-                :maxlength="16"
-                @keyup.enter.native="confirmSeqBookmark"
-                @keyup.esc.native="seqBookmarkOpen = false"
-              />
-              <button type="button" class="bookmark-row__ok" :aria-label="$t('confirm')" @click.stop="confirmSeqBookmark">
-                <is-icon name="check" size="xs" />
-              </button>
-              <button type="button" :aria-label="$t('cancel')" @click.stop="seqBookmarkOpen = false">
-                <is-icon name="close" size="xs" />
-              </button>
-            </div>
-          </div>
-          <p class="gs-hint">{{ $t('seqDirHint') }}</p>
-        </is-form-item>
-
         <div class="gs-split"></div>
 
         <div :class="{ 'is-compression-off': !compressionEnabled }">
@@ -358,10 +367,11 @@
           @tries-change="sizeLimitMaxTries = $event"
         />
         </div>
-        </div><!-- /输出 -->
+        </div><!-- /压缩 -->
 
         <!-- 关于 -->
         <div v-show="gsAllInOne || activeTab === 'about'" class="gs-pane gs-pane--about">
+        <h3 v-if="standalone && gsAllInOne" class="setwin-pane-title">{{ $t('globalTabAbout') }}</h3>
 
         <!-- 关于 / 更新检查：应用级信息，不放在任务输出设置面板 -->
         <div class="gs-pair gs-pair--about">
@@ -393,20 +403,27 @@
              不再在这里重复展示进度（否则检查时会与弹窗同时「进行」）。 -->
         <p class="gs-hint">{{ $t('updateSettingsHint') }}</p>
 
-        <template v-if="supportsInstallationManagement">
+        <template v-if="installationInfo || supportsInstallationManagement">
           <div class="gs-split"></div>
           <template v-if="installationInfo">
-            <is-form-item :label="$t('installationDesktopLocation')">
-              <span class="gs-install-location">{{ installationInfo.desktop }}</span>
+            <is-form-item v-if="installationInfo.desktop" :label="$t('installationDesktopLocation')">
+              <div class="gs-install-row">
+                <span class="gs-install-location" :title="installationInfo.desktop">{{ installationInfo.desktop }}</span>
+                <button type="button" class="gs-debug-copy" :aria-label="$t('installationOpenFolder')" v-tip="$t('installationOpenFolder')" @click="openInstallationDirectory(installationInfo.desktop)"><is-icon name="folder" size="sm" /></button>
+                <button v-if="isCep && installationInfo.canOpenDesktop" type="button" class="gs-debug-copy gs-install-play" :disabled="desktopOpening" :aria-busy="String(desktopOpening)" :aria-label="$t('installationOpenDesktop')" v-tip="$t('installationOpenDesktop')" @click="openDesktopApp"><is-icon name="play" size="sm" /></button>
+              </div>
             </is-form-item>
             <is-form-item :label="$t('installationCepLocation')">
-              <div>
-                <div v-for="dir in installationInfo.cep" :key="dir" class="gs-install-location">{{ dir }}</div>
+              <div class="gs-install-list">
+                <div v-for="dir in installationInfo.cep" :key="dir" class="gs-install-row">
+                  <span class="gs-install-location" :title="dir">{{ dir }}</span>
+                  <button type="button" class="gs-debug-copy" :aria-label="$t('installationOpenFolder')" v-tip="$t('installationOpenFolder')" @click="openInstallationDirectory(dir)"><is-icon name="folder" size="sm" /></button>
+                </div>
                 <span v-if="!installationInfo.cep.length">{{ $t('installationCepAbsent') }}</span>
               </div>
             </is-form-item>
           </template>
-          <is-form-item :label="$t('installationManagement')">
+          <is-form-item v-if="supportsInstallationManagement" :label="$t('installationManagement')">
             <is-button size="sm" :loading="installationOpening" @click="openInstallationWizard">{{ $t('installationOpenPackage') }}</is-button>
           </is-form-item>
         </template>
@@ -451,8 +468,8 @@
         </div><!-- /关于 -->
       </is-form>
 
-      <template #footer>
-        <is-button @click="dialogFormVisible = false">{{ $t('cancel') }}</is-button>
+      <template v-if="!standalone" #footer>
+        <is-button @click="onCancel">{{ $t('cancel') }}</is-button>
         <is-button type="primary" @click="changeVarible">{{ $t('confrim') }}</is-button>
       </template>
     </is-dialog>
@@ -502,6 +519,7 @@ import {
 import {
   mergeSettingChanges, normalizeDebugLogSetting
 } from '../../util/globalPrefs'
+import SettingsWindowActions from '../../ui-next/components/SettingsWindowActions.vue'
 import QualityRetrySliders from '../../ui-next/components/QualityRetrySliders.vue'
 import { openReleaseNotes } from '../../ui-next/releaseNotesDialog'
 import { configurableItems, loadToolbarLayout, saveToolbarLayout, normalizeToolbarLayout } from '../../util/toolbarRegistry'
@@ -528,7 +546,11 @@ const DEFAULT_FLOYD = { checked: true, value: 0.35 }
 const DEFAULT_QUALITY = { checked: true, value: 80 }
 
 export default {
-  components: { PathVars, IsPresetBar, QualityRetrySliders },
+  components: { PathVars, IsPresetBar, QualityRetrySliders, SettingsWindowActions },
+  props: {
+    // CEP 独立设置窗（src/cep/settings.js）：不套遮罩/teleport，挂载即显示，改动即时保存
+    standalone: { type: Boolean, default: false }
+  },
   data () {
     return {
       // 顶部固定分类；重开弹窗不重置（resetVarible 不动它）
@@ -555,6 +577,7 @@ export default {
       seqBookmarkLabel: '',
       appVersion: '',
       installationOpening: false,
+      desktopOpening: false,
       installationInfo: null,
       updateEnabled: true,
       // 工具链完整性诊断（只读，进入设置或手动刷新时计算）
@@ -688,6 +711,7 @@ export default {
     },
     supportsInstallationManagement () {
       const api = window.ispartaAPI
+      if (this.isCep) return !!(this.installationInfo && this.installationInfo.canOpenInstaller)
       return !!(api && api.window && this.updateUi.auto && this.updateUi.auto.canOpenInstaller)
     },
     updateChecking () {
@@ -867,8 +891,12 @@ export default {
     }
   },
   watch: {
+    // CEP 独立窗即时保存；桌面仍由原确认按钮提交。
+    setting: { deep: true, handler () { this.persistStandalone() } },
+    updateEnabled () { this.persistStandalone() },
     // 切换分类后把弹窗滚动区带回顶部
-    activeTab () {
+    activeTab (tab) {
+      if (tab === 'about') this.readInstallationInfo()
       this.$nextTick(() => {
         const root = this.$el && this.$el.closest ? this.$el.closest('.is-dialog__body') : null
         if (root) { root.scrollTop = 0 }
@@ -876,7 +904,12 @@ export default {
     }
   },
   mounted () {
-    this.$root.eventBus.$on('openGlobalSetting', this.showDialog)
+    if (this.standalone) {
+      // 独立设置窗：挂载即打开设置表单（IsDialog open 事件会触发 resetVarible 刷新基线）
+      this.showDialog()
+    } else if (this.$root && this.$root.eventBus) {
+      this.$root.eventBus.$on('openGlobalSetting', this.showDialog)
+    }
     this._unsubTheme = ThemeManager.onChange((d) => { this.themeMode = ThemeManager.getMode() })
     updateService.bootstrapUpdateFromStorage()
     var prefs = updateService.loadUpdatePrefs()
@@ -886,21 +919,38 @@ export default {
     }).catch(() => {})
   },
   beforeDestroy () {
-    this.$root.eventBus.$off('openGlobalSetting', this.showDialog)
+    if (this.$root && this.$root.eventBus) {
+      this.$root.eventBus.$off('openGlobalSetting', this.showDialog)
+    }
     if (this._unsubTheme) this._unsubTheme()
   },
   methods: {
     openReleaseNotes,
     async readInstallationInfo () {
       const api = window.ispartaAPI
-      if (!api || !api.window) return null
+      if (!api || (!api.window && !(this.isCep && window.__adobe_cep__))) return null
       try {
         this.installationInfo = await api.ipc.invoke('updater:installationInfo')
         return this.installationInfo
       } catch (e) { return null }
     },
+    async openInstallationDirectory (dir) {
+      if (!dir || !(await hostAdapter.openPath(dir))) notice.warning(this.$t('installationOpenDirFailed'))
+    },
+    async openDesktopApp () {
+      if (this.desktopOpening || !this.isCep || !this.installationInfo || !this.installationInfo.canOpenDesktop) return
+      this.desktopOpening = true
+      try {
+        const result = await window.ispartaAPI.ipc.invoke('updater:openDesktop')
+        if (!result || !result.ok) notice.warning(this.$t('installationOpenDesktopFailed'))
+      } catch (e) {
+        notice.warning(this.$t('installationOpenDesktopFailed'))
+      } finally {
+        this.desktopOpening = false
+      }
+    },
     async openInstallationWizard () {
-      if (this.installationOpening) return
+      if (this.installationOpening || !this.supportsInstallationManagement) return
       this.installationOpening = true
       try {
         const result = await window.ispartaAPI.ipc.invoke('updater:openInstaller')
@@ -1114,6 +1164,14 @@ export default {
       // 进入「关于」相关设置时跑一次工具链只读诊断（失败静默，不阻断）
       if (!this.toolchain) { this.refreshToolchain() } else { this.readInstallationInfo() }
     },
+    // 独立设置窗关闭由入口统一补提交，桌面取消仍不保存。
+    onCancel () {
+      if (this.standalone) { this.$emit('request-close'); return }
+      this.dialogFormVisible = false
+    },
+    onDialogClose () {
+      if (this.standalone) { this.$emit('request-close') }
+    },
     openConfigDir () {
       try {
         const dir = path.dirname(this.configFilePath)
@@ -1128,7 +1186,7 @@ export default {
       this.toolchainChecking = true
       try {
         const installation = await this.readInstallationInfo()
-        this.toolchain = diagnoseToolchain(installation && installation.appPath)
+        this.toolchain = diagnoseToolchain(this.isCep ? null : installation && installation.appPath)
       } catch (e) {
         this.toolchain = { available: false, platform: '?', checked: 0, failed: 0, skipped: 0, bad: [] }
       } finally {
@@ -1243,9 +1301,19 @@ export default {
       this._lastSavedSetting = rawSetting
         ? JSON.parse(JSON.stringify(rawSetting))
         : null
+      this._standaloneReady = true
+    },
+    persistStandalone () {
+      if (this.standalone && this._standaloneReady) this.changeVarible()
+    },
+    flushStandalone () {
+      if (!this.standalone) return
+      this.onSizeBlur()
+      this.persistStandalone()
     },
     changeVarible () {
       const prev = this._lastSaved || null
+      const savedPayload = {}
       // 保存瞬间重读最新配置：面板打开期间任务面板压缩开关等入口可能已写入 storage，
       // 只覆盖用户本次真正改动的叶子字段，其余保留最新值（见 util/globalPrefs.mergeSettingChanges）
       let latest = null
@@ -1264,7 +1332,7 @@ export default {
       } catch (eBus) { /* ignore */ }
       updateService.setUpdateEnabled(this.updateEnabled)
       this._lastSaved = JSON.parse(JSON.stringify(this.setting.options))
-      this.dialogFormVisible = false
+      if (!this.standalone) this.dialogFormVisible = false
 
       if (this.themeMode !== ThemeManager.getMode()) {
         this.applyThemeMode(this.themeMode)
@@ -1281,10 +1349,18 @@ export default {
       // 延时预览三处一致。约定：单项目的帧率以全局默认为准，单独微调请用延时配置。
       const next = this.setting.options || {}
       if (prev && (prev.frameRate !== next.frameRate || prev.loop !== next.loop)) {
-        this.$store.dispatch('editMultiOptions', {
-          frameRate: next.frameRate,
-          loop: next.loop
-        })
+        if (this.standalone) {
+          // 独立窗不持有主面板最新任务快照：不在这里写任务，交主面板收到 closed 时应用
+          savedPayload.itemDefaults = { frameRate: next.frameRate, loop: next.loop }
+        } else {
+          this.$store.dispatch('editMultiOptions', {
+            frameRate: next.frameRate,
+            loop: next.loop
+          })
+        }
+      }
+      if (this.standalone) {
+        this.$emit('saved', savedPayload)
       }
     }
   }

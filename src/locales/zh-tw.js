@@ -1,4 +1,8 @@
 module.exports = {
+    "saveTaskSettings": "儲存設定",
+    "settingsWindowAlreadyOpen": "請先關閉目前設定視窗，再開啟其他設定。",
+    "settingsWindowTimeout": "獨立設定視窗連線失敗，請關閉視窗後重試。",
+    "settingsDraftStale": "任務已發生變化或正在執行，未儲存本次修改，請取消後重新開啟。",
     "uploadTips": "將文件拖入或點擊打開",
     "uploadRule": "點擊選擇目錄，Ctrl + 點擊選擇檔案，也可貼上或拖入檔案（支援 PNG 序列、APNG、WEBP、GIF）",
     "uploadCompTips": "拖入或貼上合成，或點「選擇合成」",
@@ -30,7 +34,7 @@ module.exports = {
     "filenameSuffix":"文件名後綴",
     // setting / global setting 頂部固定分類
     "settingTabBasic": "基礎",
-    "settingTabOutput": "路徑",
+    "settingTabOutput": "輸出",
     "settingTabAnimation": "動畫",
     "settingTabCompression": "壓縮",
     "globalTabGeneral": "一般",
@@ -402,6 +406,10 @@ module.exports = {
     "installationCepLocation":"AE 擴充功能位置",
     "installationCepAbsent":"未偵測到已安裝的 AE 擴充功能",
     "installationOpenPackage":"開啟安裝精靈",
+    "installationOpenFolder":"開啟安裝目錄",
+    "installationOpenDirFailed":"無法開啟安裝目錄。",
+    "installationOpenDesktop":"開啟桌面版",
+    "installationOpenDesktopFailed":"無法啟動桌面版。",
     "installationOpenFailed":"無法啟動安裝精靈。請使用新版安裝套件覆蓋安裝後再試。",
     "aboutVersionTip":"更新說明",
     "aboutReleaseNotes":"更新日誌",

@@ -47,6 +47,12 @@ module.exports = {
     inline: false,
     before (app, server) {
       if (process.env.BUILD_TARGET !== 'cep') return
+      // CEP 开发服务禁止缓存：CEF 会按启发式缓存 settings.html / lib/cs.js，
+      // 导致 HMR 重载仍拿旧页面 / 旧桥脚本（真机排查过 window.ispartaCS 被旧缓存吞掉）。
+      app.use((req, res, next) => {
+        res.set('Cache-Control', 'no-store')
+        next()
+      })
       app.get('/dev-hmr-probe', (req, res) => {
         // The DEV bootstrap is opened from file:// inside CEP.
         res.set('Access-Control-Allow-Origin', 'null')

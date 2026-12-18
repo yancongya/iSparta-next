@@ -1,6 +1,6 @@
 <template>
   <section class="mod-setting">
-    <div v-if="!hideTitle" class="mod-setting__title">
+    <div v-if="!hideTitle && !detached" class="mod-setting__title">
       <span>{{ $t("outputConfig") }}</span>
       <button
         type="button"
@@ -34,19 +34,22 @@
 
     <!-- 顶部固定分类：CEP 窄面板自动切成纯图标（样式见 setting.scss）；
          全部设置模式（早期面板）不显示分类，四组内容纵向排在同一个滚动区 -->
-    <nav v-if="curtSetting && !allInOne" class="mod-tabs-bar" :aria-label="$t('outputConfig')">
+    <nav v-if="curtSetting && (detached || !allInOne)" class="mod-tabs-bar" :class="{ 'setwin-nav': detached }" :aria-label="$t('outputConfig')">
       <is-segmented
+        v-if="!allInOne"
         v-model="activeTab"
         class="mod-tabs"
         size="sm"
         :options="tabOptions"
       />
+      <settings-window-actions v-if="detached" :all-in-one="allInOne" :busy="busy" @toggle="$emit('toggle-all-in-one')" />
     </nav>
 
     <!-- 完整输出配置：单选/多选共用；多选时写入所有选中项 -->
     <section v-if="curtSetting" class="mod-form" :class="{ 'is-all-in-one': allInOne }">
       <!-- 基础分类 -->
-      <div v-show="allInOne || activeTab === 'basic'" class="mod-pane">
+      <div v-show="allInOne || activeTab === 'basic'" class="mod-pane mod-pane--basic">
+        <h3 v-if="detached && allInOne" class="setwin-pane-title">{{ $t('settingTabBasic') }}</h3>
       <!-- 输出名：单选整段拆词；多选每项同样支持拆词与漏斗 -->
       <div class="mod-form__group">
         <p class="mod-form__caption">
@@ -151,6 +154,12 @@
         </div>
       </div>
 
+      </div><!-- /基础 -->
+
+      <!-- 路径分类 -->
+      <div v-show="allInOne || activeTab === 'output'" class="mod-pane mod-pane--output">
+        <h3 v-if="detached && allInOne" class="setwin-pane-title">{{ $t('settingTabOutput') }}</h3>
+
       <!-- 输出格式：三等分；色深路线下 WEBP 置灰（WebP 无色数概念，保持 quality 编码） -->
       <div class="mod-form__group">
         <p class="mod-form__caption">{{ $t('outputFormat') }}</p>
@@ -164,10 +173,6 @@
           />
         </is-checkbox-group>
       </div>
-      </div><!-- /基础 -->
-
-      <!-- 路径分类 -->
-      <div v-show="allInOne || activeTab === 'output'" class="mod-pane">
 
       <!-- 序列帧目录（仅 CEP 合成）：与输出路径完全相同的三段式自制结构，
            独立预设 → 真实路径 → 展开变量路径；只决定中间帧渲染位置，与产物路径解耦。 -->
@@ -332,7 +337,8 @@
       </div><!-- /路径 -->
 
       <!-- 动画分类 -->
-      <div v-show="allInOne || activeTab === 'animation'" class="mod-pane">
+      <div v-show="allInOne || activeTab === 'animation'" class="mod-pane mod-pane--animation">
+        <h3 v-if="detached && allInOne" class="setwin-pane-title">{{ $t('settingTabAnimation') }}</h3>
       <!-- 动画参数：帧率与循环次数 -->
       <div v-if="showFrame || canRemapFrames" class="mod-form__group animation-settings">
         <p class="mod-form__caption">{{ $t('animationSettings') }}</p>
@@ -357,7 +363,8 @@
       </div><!-- /动画 -->
 
       <!-- 压缩分类 -->
-      <div v-show="allInOne || activeTab === 'compression'" class="mod-pane">
+      <div v-show="allInOne || activeTab === 'compression'" class="mod-pane mod-pane--compression">
+        <h3 v-if="detached && allInOne" class="setwin-pane-title">{{ $t('settingTabCompression') }}</h3>
       <!-- 压缩设置：质量与抽帧并排，阈值设置放在下方 -->
       <div class="mod-form__group compression-settings">
         <p class="mod-form__caption">{{ $t('compressionSettings') }}</p>
@@ -477,7 +484,7 @@
         size="lg"
         block
         :icon="isArraySetting ? 'layers' : 'play'"
-        :disabled="isStarted || !canStart"
+        :disabled="busy || isStarted || !canStart"
         :loading="isStarted"
         v-tip="isArraySetting ? $t('batchStartTip') : ''"
         @click="start('')"
@@ -520,6 +527,7 @@ import { tokenizeName, joinTokens, buildInitialOutputName } from '../../util/tok
 import { basenameNoExt } from '../../util/pathUtil'
 import { displayNameOf, stripConflictSuffix, suffixEnabledOf } from '../../util/outputName'
 import { PALETTE_COLOR_PRESETS, normalizePalette, isPreserveBitDepth } from '../../util/paletteConfig'
+import SettingsWindowActions from '../../ui-next/components/SettingsWindowActions.vue'
 import PathVars from '../../ui-next/components/PathVars.vue'
 import IsPresetBar from '../../ui-next/components/IsPresetBar.vue'
 import notice from '../../ui-next/notice'
@@ -530,10 +538,12 @@ import QualityRetrySliders from '../../ui-next/components/QualityRetrySliders.vu
 export default {
   props: {
     hideTitle: { type: Boolean, default: false },
+    detached: { type: Boolean, default: false },
+    busy: { type: Boolean, default: false },
     // true = 最早那版：不分类 Tab，基础/路径/动画/压缩全部纵向排在一页
     allInOne: { type: Boolean, default: false }
   },
-  components: { PathVars, IsPresetBar, QualityRetrySliders },
+  components: { PathVars, IsPresetBar, QualityRetrySliders, SettingsWindowActions },
   data () {
     return {
       // 顶部固定分类；任务切换时不重置（不写进 selectedList 的 watcher）
@@ -959,7 +969,7 @@ export default {
   },
   created () {
     // 回应输出到目录的操作
-    ipc.on('change-multiItem-fold', (path) => {
+    if (!this.detached) ipc.on('change-multiItem-fold', (path) => {
       this.start(path[0])
     })
     this.syncPathUI()
@@ -976,6 +986,10 @@ export default {
     window.removeEventListener('keyup', this._onKeyUp)
   },
   methods: {
+    persistPreset (value, key) {
+      if (this.detached) this.$store.dispatch('saveTaskPreset', { key: key, value: value })
+      else savePresets(value, key === 'outputPresets' ? undefined : key)
+    },
     canRemapType (item) {
       const type = item && item.basic && item.basic.type
       return type === 'PNGs' || type === 'Comp' || type === 'APNG'
@@ -1150,7 +1164,7 @@ export default {
       } else {
         this.outputPresets = upsertCustomPreset(this.outputPresets, entry)
       }
-      savePresets(this.outputPresets)
+      this.persistPreset(this.outputPresets, 'outputPresets')
       // 改的正是当前选中的预设时，让任务模板跟着更新
       if (this.presetActiveId === entry.id || entry.id === '') {
         this.pushOutputTo({ template: entry.template })
@@ -1159,12 +1173,12 @@ export default {
     },
     onPresetReset (p) {
       this.outputPresets = resetBuiltinTemplate(this.outputPresets, p.id)
-      savePresets(this.outputPresets)
+      this.persistPreset(this.outputPresets, 'outputPresets')
       notice.success(this.$t('presetResetDone'), this.$t('presetResetDoneTip'))
     },
     onPresetRemove (p) {
       this.outputPresets = removeCustomPreset(this.outputPresets, p.id)
-      savePresets(this.outputPresets)
+      this.persistPreset(this.outputPresets, 'outputPresets')
     },
     // ---------- 序列帧目录预设（独立 storage，与产物预设隔离）----------
     onSeqPresetApply (p) {
@@ -1176,19 +1190,19 @@ export default {
       } else {
         this.seqDirPresets = upsertCustomPreset(this.seqDirPresets, entry)
       }
-      savePresets(this.seqDirPresets, SEQ_DIR_PRESETS_KEY)
+      this.persistPreset(this.seqDirPresets, SEQ_DIR_PRESETS_KEY)
       if (this.seqPresetActiveId === entry.id || entry.id === '') {
         this.seqDirTemplate = entry.template
       }
     },
     onSeqPresetReset (p) {
       this.seqDirPresets = resetBuiltinTemplate(this.seqDirPresets, p.id)
-      savePresets(this.seqDirPresets, SEQ_DIR_PRESETS_KEY)
+      this.persistPreset(this.seqDirPresets, SEQ_DIR_PRESETS_KEY)
       notice.success(this.$t('presetResetDone'), this.$t('presetResetDoneTip'))
     },
     onSeqPresetRemove (p) {
       this.seqDirPresets = removeCustomPreset(this.seqDirPresets, p.id)
-      savePresets(this.seqDirPresets, SEQ_DIR_PRESETS_KEY)
+      this.persistPreset(this.seqDirPresets, SEQ_DIR_PRESETS_KEY)
     },
     confirmSeqBookmark () {
       const tpl = String(this.seqDirTemplate || '').trim()
@@ -1201,7 +1215,7 @@ export default {
         label: this.seqBookmarkLabel || this.$t('presetUnnamed'),
         template: tpl
       })
-      savePresets(this.seqDirPresets, SEQ_DIR_PRESETS_KEY)
+      this.persistPreset(this.seqDirPresets, SEQ_DIR_PRESETS_KEY)
       this.seqBookmarkOpen = false
       this.seqBookmarkLabel = ''
       notice.success(this.$t('presetSaved'), this.$t('presetSavedTip'))
@@ -1218,7 +1232,7 @@ export default {
         label: this.bookmarkLabel || this.$t('presetUnnamed'),
         template: tpl
       })
-      savePresets(this.outputPresets)
+      this.persistPreset(this.outputPresets, 'outputPresets')
       this.bookmarkOpen = false
       this.bookmarkLabel = ''
       notice.success(this.$t('presetSaved'), this.$t('presetSavedTip'))
@@ -1401,6 +1415,7 @@ export default {
     async start (sameOutputPath) {
       // 开始转换前再次提交输入草稿，避免点击按钮与宿主 blur 顺序差异导致沿用旧阈值。
       this.commitSizeDraft()
+      if (this.detached) { this.$emit('apply-draft', true); return }
       // 覆盖预检通过才收起设置面板；取消时用户可直接改输出名/后缀再试。
       // 「输出到目录」时把目标目录一并传下去：预检必须查真实落盘目录，
       // 否则会拿每条任务自带的旧 outputPath 误报旧产物已存在。

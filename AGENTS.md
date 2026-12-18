@@ -129,7 +129,7 @@ node scripts\dev\check.js all                # lint + test + pack + version + ce
 | 提示 / 交互（4） | `detail-tip-blocks` · `estimate-tip-blocks` · `notice` · `ime-input` |
 | 设置 / 界面（9） | `gs-settings-ui` · `global-frame-rate` · `global-settings-write` · `preview-dev-panel` · `preview-glow-all` · `projectList-menu` · `sortbar-narrow-layout`（CEP 窄面板底栏出现成功/失败/运行统计后，右侧播放 + 键盘按钮不得被挤出可视区：进度条可收缩、标签文字省略号、动作按钮贴右） · `switch-goo-fill`（开关启用态为融球异形填充：SVG 模糊 + alpha 阈值滤镜、多色块粘连、每实例独立 filter id、关闭态回缩与 reduced-motion；尺寸保持 36×20） · `whatsnew-layout` |
 | 引导（3） | `onboarding-alpha-welcome` · `onboarding-cep-fit` · `onboarding-host-gate` |
-| 宿主 / 桥 / 调试 / 工具链（10） | `bridge-path-surface` · `cep-bridge-sync`（两份桥源逐字节一致，防手抄漂移） · `cep-scope-resolution`（CEP 安装作用域探测必须同时认 64 位与 (x86) Common Files，防桌面自检误判作用域后在用户级重新播种 → 双副本） · `clipboard-copy-script`（剪贴板复制脚本单一源，防桌面 / CEP 手抄漂移） · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `task-store-key`（任务列表 storage 键按宿主分：桌面 `iSparta-item` / CEP `iSparta-item-cep`，防桌面任务串台显示在 AE 面板） · `toolchain-integrity` |
+| 宿主 / 桥 / 调试 / 工具链（11） | `bridge-path-surface` · `cep-bridge-sync`（两份桥源逐字节一致，防手抄漂移） · `cep-scope-resolution`（CEP 安装作用域探测必须同时认 64 位与 (x86) Common Files，防桌面自检误判作用域后在用户级重新播种 → 双副本） · `clipboard-copy-script`（剪贴板复制脚本单一源，防桌面 / CEP 手抄漂移） · `debug-log-core` · `debug-log-host` · `cep-dev-mode` · `cepUpdater` · `settings-window`（CEP 独立设置窗 Modeless 子扩展：manifest 门控 + 跨窗握手 / 预检交接 / 桌面隔离，仅 `__adobe_cep__` 原生宿主启用，桌面回退原侧栏 / 覆盖层） · `task-settings-draft`（任务独立窗草稿/取消/目标校验/主窗提交） · `task-store-key`（任务列表 storage 键按宿主分：桌面 `iSparta-item` / CEP `iSparta-item-cep`，防桌面任务串台显示在 AE 面板） · `toolchain-integrity` |
 | 落地页（3） | `landing-changelog-stats`（版本记录的 功能/修复/文档 计数与语言无关，防英文模式整屏 0）· `landing-demo-single-source` · `landing-hero` |
 | 发版 / 更新（10） | `release-bilingual` · `release-notes` · `release-notes-scope` · `updateCheck` · `update-cache-doc`（文档路径与实现一致，issue #5） · `update-receipt-cleanup`（安装器回执清理位置 + version.json 必须是合法 JSON） · `cep-updater-cleanup`（CEP 下载前清 `.part`/`.self-update` 残片 + 安装中拒下载） · `nsis-wizard`（目录和组件页、仅扩展安装选择回填） · `installation-entry`（设置入口打开安装包、取消和错误分支） · `mac-install-choices`（macOS 静默勾选和隔离目录内的 CEP 载荷替换） |
 | 测试基建（1） | `l1-suite`（入口 / CI / 文档覆盖 / 命名自检） |
@@ -254,7 +254,7 @@ CI：`release.yml` 校验版本化 Release 文案、负责 bump、打包、挂 R
 
 - 多选：右侧仍显示完整设置；顶部横幅「已选 N 项」；路径/质量/格式/阈值等**共享**写入所有选中项
 - **设置入口按端分流，桌面保持历史行为**：桌面右栏常驻、空间充足，任务列表行尾「输出设置」始终 `selectOnlyAt` 只编辑本任务（**不得改动**）；**仅 CEP** 因覆盖层默认关闭，才启用「该行已在选中集内就保持整组、进共享批量设置；未选中才收成一条并提示」，与 `menu.js` 的 `stopItem` / `delItem` 同约定。`onTaskSetting` 必须用 `isCepHost` 门控，禁止把 CEP 规则套到桌面。合成树双击仍按既有手势收成单项（用户裁决「保持现状」）
-- **CEP 批量入口**：顶栏 `ib-rail__btn--batch` 只在 `supportsCompImport && selectedCount > 1` 出现，带已选数角标；点击只调 `openSettingsWindow()`（只开不关、**不 dispatch 任何 select**），复用 `.ib-set-overlay` 里同一个 `setting.vue` 的多选态。右端 `ib-rail__btn--end` 箭头仍是 toggle 开关，两者不冲突；禁止让批量按钮走 `toggleSettings`、禁止在按钮里改选中态，也不要为它新建第二个设置面板
+- **CEP 批量入口**：顶栏 `ib-rail__btn--batch` 只在 `supportsCompImport && selectedCount > 1` 出现，带已选数角标；点击只调 `openSettingsWindow()`（只开不关、**不 dispatch 任何 select**），实际 CEP 经同一 Modeless 独立窗挂载 `setting.vue` 多选态（mock 仍为 `.ib-set-overlay`）。右端 `ib-rail__btn--end` 箭头唤起/聚焦同一独立窗，mock 仍为 toggle，两者不冲突；禁止让批量按钮走 `toggleSettings`、禁止在按钮里改选中态，也不要为它新建第二个设置面板
 - 输出名：多选时**多行**分别编辑，支持与单选相同的**拆词**与「只留文字」
 - 参数区尽量**两列对齐**（label / 输入 / info 图标同一节奏）
 - **默认输出格式**：`globalSetting.options.outputFormat` 为唯一真相源，读写统一走 `src/util/outputFormats.js`；默认设置面板勾选、新建任务继承，禁止另建存储键或复制一份格式常量
@@ -477,3 +477,10 @@ CEP 的 6 条合成任务虽共用同一 `tip.js`，却无法确认 CEP 下合�
 - **一次性迁移标记要在首次初始化就打**：默认配置初始化（`if (!globalSetting)` 分支）写入的 `defaultState` 若不带迁移标记，全新用户首次会话改的值会在第二次启动被迁移块打回——同型残留。初始化时用 `_.cloneDeep(defaultState)` 副本加标记，不改 `defaultState` 本身（它是 Vuex state）。守卫须覆盖「全新安装 → 首次会话改值 → 再次启动」路径，不只测已有配置。
 - **设置保存用叶子级 diff-merge，别整包覆盖**：全局设置面板打开期间，其他入口（任务面板压缩开关 / 另一进程的 CEP）可能写 storage；保存时整包写回会回滚这些字段。`mergeSettingChanges(base, edited, latest)` 只覆盖用户本次改动的叶子。两个配套铁律：① 基线 `base` 必须取「归一前的原始 storage 值」，不能取 `loadSetting()` 归一后的 `this.setting`，否则 `loadSetting` 补字段/类型归一的改动被 diff 当成"未改"、旧值永留；② 归一函数（如 `normalizeDebugLogSetting`）只修异常字段类型，保留同对象其他字段（port），不要整包替换。
 - **mock storage 内存缓存坑**：浏览器里直接改 localStorage 的 mock fs 文件，bridge 的 `storage` 有内存缓存、读不到；端到端注入配置必须走 `window.ispartaAPI.storage.setItem(...)` 或注入后刷新页面。只看 localStorage 会误判成产品 bug（曾把 port 保留误判为失效）。
+
+### CEP 原生独立设置窗（全局与任务）
+- 既有 `.settings` Modeless 同 Bundle 子扩展仅一个物理窗，640×500 默认、420×320 至 1024×800；无 Menu/StartOn；真实 CEP 启用，桌面和 mock 保持原界面。任务单击、批量入口、工具栏以及全局默认设置统一走 `installSettingsHost`。
+- `src/util/settingsWindow.js` 使用 mode=global/task、requestId、sender/source/target、TTL 与 ready ACK；恢复空窗 750ms 自动关闭，已开的窗口仅聚焦，必须先关闭当前草稿才能打开另一模式。不依赖两个面板共享 localStorage。
+- 原生独立设置窗 UI：CEP 原生标题通过 setWindowTitle 按全局/任务模式本地化；系统 X 为唯一关闭入口。顶部仅分类与布局切换，无对勾。全局设置即时保存，关闭时补提交有效输入；任务窗口关闭提交经过原主窗校验的草稿，不启动转换；开始按钮仍走原预检/ACK 链。CEP 关于页从原生宿主读取当前实际扩展目录（DEV/正式不混），提供打开目录；Windows 从产品专属 NSIS 注册位置查找受管 maintenance-setup.exe，存在才显示安装向导，复制到临时目录后交系统交互式打开，不走静默更新流程；macOS 仅显示当前已校验的本地安装包，不主动下载。只在确认桌面程序存在时显示「打开桌面版」，点击时再次解析注册安装位置；不走安装器、不提权、不接受任意外部路径。通用工具栏横条独占全宽、自适应均布，启用态填充、禁用态灰色透明，普通开关开启轨道实色。独立窗 520px 起常规/压缩/关于恢复定宽标签与控件同行，路径字段独占整宽；输出任务路径标签不截断、格式并排、动画双列、压缩控制紧凑；420px 再降为窄布局。分类保留图标和文字，全部一页显示分组标题。全局与任务的格式选择均仅在「输出」分类，大小阈值及重试均仅在「压缩」分类；分类顺序与全部一页一致。桌面和 mock 内嵌弹窗保持原布局。
+- `src/util/taskSettingsDraft.js`：主窗提供当前选中任务快照；任务窗口只编辑内存草稿，无本地任务储存第二份。关闭/开始时，主面板核对任务对象、选中集合、原始参数、锁状态及预设基线后验证白名单操作；原生关闭只提交且不启动，HMR 卸载同关闭；转换由主窗原有 `sortBar.startSelected` 预检及 processor 执行，重复消息不得重入。全局设置维持原有叶子合并写入 globalSetting。
+- 开发模式通过 8082 HMR 自动更新；若之前 8082 停止导致面板落到 built 回退页，启动 serve:cep 后需要关闭再打开 DEV，不重启 AE、不安装新扩展。真实 AE 不用 Ctrl+R。

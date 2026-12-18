@@ -175,9 +175,9 @@
     padding: 0;
     border: none;
     border-radius: var(--is-r-sm);
-    // 基础色 = 顶栏默认按钮色；各 id 修饰类在下面覆盖
-    background: transparent;
-    color: var(--is-text-3);
+    // Enabled tiles have a persistent fill; hidden tiles are transparent.
+    background: var(--is-active);
+    color: var(--is-text);
     cursor: grab;
     outline: none;
     user-select: none;
@@ -207,26 +207,31 @@
   }
   .gs-toolbar__btn--view:not(.is-off) {
     color: var(--is-cool);
+    background: rgba(var(--is-cool-rgb), 0.18);
     &:hover { color: var(--is-cool); background: rgba(var(--is-cool-rgb), 0.14); }
   }
   .gs-toolbar__btn--refresh:not(.is-off) {
     &:hover { background: var(--is-card-hi); color: var(--is-text); }
   }
   .gs-toolbar__btn--theme:not(.is-off) {
-    color: var(--is-warn);
+    color: var(--is-warn-fg);
+    background: var(--is-warn-bg);
     &:hover { color: var(--is-warn-fg); background: var(--is-warn-bg); }
   }
   .gs-toolbar__btn--lang:not(.is-off) {
     color: var(--is-violet);
+    background: rgba(var(--is-violet-rgb), 0.18);
     &:hover { color: var(--is-violet); background: rgba(var(--is-violet-rgb), 0.14); }
   }
   .gs-toolbar__btn--settings:not(.is-off) {
     color: var(--is-accent);
+    background: var(--is-accent-soft);
     &:hover { color: var(--is-accent); background: var(--is-accent-soft); }
   }
   .gs-toolbar__btn--output:not(.is-off),
   .gs-toolbar__btn--log:not(.is-off) {
-    color: var(--is-ok);
+    color: var(--is-ok-fg);
+    background: var(--is-ok-bg);
     &:hover { color: var(--is-ok-fg); background: var(--is-ok-bg); }
   }
   .gs-toolbar__btn--delete:not(.is-off) {
@@ -235,6 +240,7 @@
 
   // 「恢复默认」是动作不是开关：始终中性灰
   .gs-toolbar__reset {
+    background: transparent;
     color: var(--is-text-3);
     &:hover { background: var(--is-card-hi); color: var(--is-text); }
   }
@@ -690,8 +696,127 @@ html.is-cep {
 // 亮色模式：cool 对面板底不够跳，与 shell.scss 顶栏同样压成 accent（规则在 .gs-dialog 之外，主题类挂在 body 上）
 .is-theme-light .gs-dialog .gs-toolbar__btn--view:not(.is-off) {
   color: var(--is-accent);
+  background: var(--is-accent-soft);
   &:hover { color: var(--is-accent); background: var(--is-accent-soft); }
 }
 .gs-install-location {
   overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.gs-install-list { display: flex; flex-direction: column; width: 100%; min-width: 0; gap: 6px; }
+.gs-install-row { display: flex; align-items: center; width: 100%; min-width: 0; gap: 8px; }
+.gs-install-row .gs-debug-copy { flex: none; }
+.gs-install-play:disabled { opacity: .45; cursor: default; }
+
+
+/* Independent settings: the native window starts at 640px, not the old 220px
+   dock. The legacy CEP stack is retained only for the embedded overlay. */
+html.is-cep .setwin--global {
+  .gs-pane {
+    max-width: 840px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .gs-pane + .gs-pane {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .gs-all-in-one .gs-pane + .gs-pane {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--is-divider);
+  }
+  .gs-dialog .gs-toolbar {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .gs-dialog .gs-debug-row { max-width: 100%; }
+  .gs-dialog .gs-config-path { overflow-wrap: anywhere; white-space: normal; }
+  .gs-dialog .gs-pane--output .is-form-item__label {
+    font-weight: var(--is-fw-semi);
+    color: var(--is-text);
+  }
+  .gs-dialog .gs-pane--compression .gs-size-row {
+    width: auto;
+    justify-content: flex-start;
+  }
+  .gs-dialog .gs-pane--output .gs-path {
+    gap: 8px;
+  }
+  .gs-dialog .gs-pane--about .gs-pair__ctrl {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .gs-dialog .gs-pane--about .is-form-item__body { justify-content: flex-start; }
+}
+@media (min-width: 520px) {
+  html.is-cep .setwin--global .gs-dialog {
+    .is-form-item {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .is-form-item__label {
+      width: 122px;
+      flex: 0 0 122px;
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      max-width: none;
+    }
+    .is-form-item__body {
+      min-width: 0;
+      width: auto;
+      flex: 1 1 0;
+      justify-content: flex-start;
+    }
+    .gs-pane--general .hint { flex: 1 1 100%; line-height: 1.5; }
+    .gs-pane--general .gs-toolbar-field { flex-direction: column; gap: 6px; }
+    .gs-pane--general .gs-toolbar-field .is-form-item__label { width: auto; flex: none; min-height: 0; }
+    .gs-pane--general .gs-toolbar-field .is-form-item__body { width: 100%; }
+    .gs-pane--general .gs-debug-row { flex-wrap: nowrap; }
+    .gs-pane--general .gs-config-path { white-space: normal; }
+    .gs-pane--compression .gs-pair--compress {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .gs-pane--compression .gs-pair__cell,
+    .gs-pane--about .gs-pair__cell {
+      flex-direction: row;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: nowrap;
+    }
+    .gs-pane--compression .gs-pair__label,
+    .gs-pane--about .gs-pair__label {
+      flex: 0 0 122px;
+      max-width: none;
+    }
+    .gs-pane--compression .gs-pair__ctrl,
+    .gs-pane--about .gs-pair__ctrl {
+      min-width: 0;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+    }
+    .gs-pane--output .is-form-item.gs-path-field {
+      flex-direction: column;
+      gap: 6px;
+    }
+    .gs-pane--output .is-form-item.gs-path-field .is-form-item__label {
+      flex: none;
+      min-height: 0;
+      width: auto;
+    }
+    .gs-pane--output .is-form-item.gs-path-field .is-form-item__body {
+      width: 100%;
+    }
+    .gs-pane--output .gs-filename-suffix .is-input--fluid {
+      max-width: 220px;
+    }
+  }
 }

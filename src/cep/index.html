@@ -20,9 +20,11 @@
     (function () {
       var http = location.protocol === 'http:' || location.protocol === 'https:'
       var base = http ? '/lib/' : '../lib/'
-      document.write('<script src="' + base + 'cep-bridge.js"><\/script>')
-      document.write('<script src="' + base + 'forge.js"><\/script>')
-      document.write('<script src="' + base + 'cs.js"><\/script>')
+      // 仅 HTTP 开发服务器加时间戳：避免改 lib/cs.js 后 CEF 用旧缓存（file:// 生产不带）
+      var bust = http ? ('?t=' + Date.now()) : ''
+      document.write('<script src="' + base + 'cep-bridge.js' + bust + '"><\/script>')
+      if (window.__adobe_cep__) document.write('<script src="' + base + 'forge.js' + bust + '"><\/script>')
+      document.write('<script src="' + base + 'cs.js' + bust + '"><\/script>')
     })()
   </script>
   <script>

@@ -384,6 +384,8 @@
   &:focus-visible { box-shadow: var(--is-focus); }
 
   &.is-on {
+    // Persistent fill even when older CEP CEF fails to render SVG goo filters.
+    background: var(--is-accent);
     .is-switch__goo { opacity: 1; }
 
     .is-switch__blob--pool   { transition-delay: 0s; }

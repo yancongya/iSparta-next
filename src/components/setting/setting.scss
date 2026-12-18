@@ -1,3 +1,13 @@
+// CEP 独立设置窗（src/cep/settings.js）根容器：铺满 webview 高度，
+// 让 .mod-setting flex:1 与内部 .mod-form 滚动 / 底部开始按钮固定生效。
+.setwin {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 0;
+  background: var(--is-bg);
+}
+
 // ==========================================================================
 // 输出设置面板
 // 原先此文件后半段全是给 Element 默认皮肤打的补丁（.el-form-item / .el-input /
@@ -848,5 +858,119 @@ body.side-narrow .mod-setting .mod-tabs-bar .is-segmented__item {
         color: var(--is-text-3);
       }
     }
+  }
+}
+
+// 原生 Modeless 外层不绘制第二个系统关闭按钮/边框；任务表单内部滚动。
+html.is-cep .setwin--global .is-dialog.gs-dialog { padding: 0; }
+html.is-cep .setwin--global .is-dialog__panel.gs-panel {
+  width: 100% !important;
+  height: 100vh;
+  max-height: 100vh;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.setwin--global .is-dialog__mask { display: none; }
+// 原生窗口已提供标题和关闭 X；内容首行只保留分类与布局/应用操作。
+.setwin .setwin-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--is-s-2);
+  min-width: 0;
+  padding-top: var(--is-s-2);
+  padding-bottom: var(--is-s-2);
+  .is-segmented { flex: 1 1 0; min-width: 0; width: auto; }
+  .is-segmented__item { min-width: 0; }
+}
+.setwin--task .mod-tabs-bar.setwin-nav { order: -1; }
+.setwin--global .gs-tabs-bar.setwin-nav {
+  background: var(--is-panel);
+}
+.setwin--global .gs-panel > .is-dialog__body { flex: 1; min-height: 0; }
+
+/* Native window layout: independent of the dock width/side-narrow class. */
+html.is-cep .setwin {
+  .setwin-nav .is-segmented__item {
+    gap: 6px;
+    padding: 0 8px;
+    > span:not(.is-icon) { display: inline; }
+  }
+  .setwin-pane-title {
+    margin: 0 0 10px;
+    font-size: var(--is-fs-base);
+    color: var(--is-text);
+    font-weight: var(--is-fw-semi);
+  }
+}
+html.is-cep .setwin--task .mod-setting {
+  background: var(--is-elevated);
+  .mod-form { padding: 12px 20px 20px; }
+  .mod-pane { max-width: 840px; margin: 0 auto; }
+  .mod-form.is-all-in-one > .mod-pane { display: block; }
+  .mod-form.is-all-in-one > .mod-pane + .mod-pane {
+    padding-top: 16px;
+    margin-top: 12px;
+    border-top: 1px solid var(--is-divider);
+  }
+  .mod-form__caption {
+    color: var(--is-text);
+    font-size: var(--is-fs-md);
+    letter-spacing: 0;
+    font-weight: var(--is-fw-semi);
+  }
+  .mod-form__group { padding: 12px 0; }
+  .multi-names__meta { font-size: var(--is-fs-sm); }
+  .name-row { gap: 8px; }
+  .fmt-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 10px 24px;
+    .is-check { width: auto; justify-content: flex-start; }
+  }
+  .path-row__label {
+    width: 88px;
+    text-align: left;
+    white-space: normal;
+    font-size: var(--is-fs-sm);
+  }
+  .path-row__val { font-size: var(--is-fs-sm); }
+  .animation-settings__row {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    .mod-form__row {
+      padding: 12px;
+      background: var(--is-inset);
+      border: 1px solid var(--is-divider);
+      border-radius: var(--is-r-sm);
+      flex-wrap: wrap;
+      justify-content: flex-start;
+    }
+    .row-label { min-width: 52px; max-width: none; white-space: normal; }
+    .num { width: 72px; }
+  }
+  .compression-settings__row { justify-content: flex-start; gap: 12px 24px; }
+  .compression-settings__threshold { margin-top: 16px; padding-top: 16px; }
+  .size-limit__row { gap: 8px 12px; }
+  .size-limit__label { max-width: none; white-space: normal; }
+  .mod-form__footer {
+    align-items: flex-end;
+    padding: 12px 20px;
+    background: var(--is-elevated);
+    .is-btn--lg { max-width: 224px; }
+    .mod-form__warn, .frame-remap-note { align-self: stretch; }
+  }
+}
+@media (max-width: 519px) {
+  html.is-cep .setwin .setwin-nav .is-segmented__item {
+    gap: 4px;
+    padding: 0 4px;
+    > span:not(.is-icon) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+  html.is-cep .setwin--task .mod-setting {
+    .mod-form { padding: 10px 12px 16px; }
+    .animation-settings__row { grid-template-columns: 1fr; }
+    .path-row__label { width: 74px; }
   }
 }

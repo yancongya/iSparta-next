@@ -5,4 +5,9 @@
       <Host Name="AEFT" Port="8089"/>
     </HostList>
   </Extension>
+  <Extension Id="io.github.isparta-next.settings">
+    <HostList>
+      <Host Name="AEFT" Port="8090"/>
+    </HostList>
+  </Extension>
 </ExtensionList>

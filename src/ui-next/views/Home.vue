@@ -110,7 +110,7 @@
             v-show="!(supportsCompImport && compTreeOpen)"
           ></project-list>
         </div>
-        <sort-bar></sort-bar>
+        <sort-bar ref="taskStarter"></sort-bar>
       </div>
 
       <!-- 中间列：工具条 + 可拖拽分隔 -->
@@ -230,7 +230,7 @@
             :key="id"
             type="button"
             class="ib-rail__btn ib-rail__btn--batch"
-            :class="{ 'is-active': settingsDialogOpen }"
+            :class="{ 'is-active': settingsDialogOpen || settingsWindowMode === 'task' }"
             :title="$t('batchOutputSetting', { n: selectedCount })"
             :disabled="isLocked"
             @click="openSettingsWindow"
@@ -327,7 +327,7 @@
     </transition>
 
     <is-log-panel :visible="logOpen" @close="logOpen = false" />
-    <!-- CEP：全屏覆盖输出设置（不是小弹窗/外开浏览器）；桌面仍用侧栏 -->
+    <!-- CEP 浏览器预览回退全屏覆盖设置；原生宿主用 Modeless，桌面侧栏不变 -->
     <div
       v-if="supportsCompImport && settingsDialogOpen"
       class="ib-set-overlay"
@@ -405,6 +405,11 @@ import hostAdapter, { getSourceAdapter } from '../../util/host-env'
 import CompTree from '../../components/compTree/compTree.vue'
 import { renderOrder, loadToolbarLayout } from '../../util/toolbarRegistry'
 import { LANDING_URL } from '../../brand'
+import { installSettingsHost } from '../../util/settingsWindow'
+import { createTaskDraftSession, applyTaskDraft } from '../../util/taskSettingsDraft'
+import { loadPresets, savePresets, SEQ_DIR_PRESETS_KEY } from '../../util/outputPresets'
+import { syncLocaleFromStorage } from '../../i18n'
+import { invalidateDefaultOutputFormats } from '../../util/outputFormats'
 // 顶栏「?」调起首启引导；落地页外链保留在引导末页（§5.1）
 import * as onboarding from '../onboarding/state'
 
@@ -472,6 +477,8 @@ export default {
       logOpen: false,
       compTreeOpen: false,
       settingsDialogOpen: false,
+      // CEP 全局设置面板（默认设置）独立窗已拉起：防重复触发回退弹窗
+      settingsWindowMode: '',
       // 顶栏「刷新」进行中：按钮转圈 + 防重复点击
       refreshingComps: false,
       // 工具栏显隐 / 顺序（storage `toolbar.layout`）；全局设置保存后由事件刷新
@@ -617,6 +624,8 @@ export default {
   },
   created () {
     this.theme = ThemeManager.get()
+    this._settingsHost = null
+    this._taskDraftSession = null
     this._unsubTheme = ThemeManager.onChange((d) => { this.theme = d.theme })
     this.sideW = this.readSideW()
     this.settingAllInOne = this.readSettingAllInOne()
@@ -631,13 +640,45 @@ export default {
     window.addEventListener('keyup', this.onKeyup)
     // 拖到窗口外缘时浏览器不会补发 dragleave，兜底重置遮罩
     window.addEventListener('blur', this.onWindowBlur)
-    // projectList 等子组件要求打开「任务输出设置」：CEP 用全屏覆盖层，桌面展开右栏
+    // projectList 等子组件要求打开「任务输出设置」：原生 CEP 独立窗，桌面右栏
     if (this.$root && this.$root.eventBus) {
       this.$root.eventBus.$on('open-task-setting', this.onOpenTaskSetting)
       this.$root.eventBus.$on('task-setting-started', this.onTaskSettingStarted)
       // 全局设置里改了工具栏显隐 / 顺序：重读 storage，立即反映到顶栏
       this.$root.eventBus.$on('toolbar-layout-changed', this.onToolbarLayoutChanged)
     }
+    // CEP 全局/任务设置共用原生 Modeless 窗；非原生预览回退原来的面板内界面。
+    this._settingsHost = installSettingsHost({
+      onClosed: (data, req) => {
+        this.settingsWindowMode = ''
+        if (req.mode === 'global') this.onGlobalSettingsWindowClosed(data)
+        else {
+          // Native X: commit the validated draft without starting conversion.
+          if (Array.isArray(data.operations)) {
+            const ok = applyTaskDraft(this.$store, this._taskDraftSession, data, loadPresets, savePresets)
+            if (ok && typeof data.allInOne === 'boolean') {
+              storage.setItem(SETTING_LAYOUT_KEY, data.allInOne ? '1' : '0')
+            } else if (!ok) notice.warning(this.$t('settingsDraftStale'))
+          }
+          this.settingAllInOne = this.readSettingAllInOne()
+        }
+        this._taskDraftSession = null
+      },
+      onApply: (data) => {
+        const ok = applyTaskDraft(this.$store, this._taskDraftSession, data, loadPresets, savePresets)
+        if (ok && typeof data.allInOne === 'boolean') {
+          this.settingAllInOne = data.allInOne
+          storage.setItem(SETTING_LAYOUT_KEY, data.allInOne ? '1' : '0')
+        }
+        return ok
+      },
+      onStart: () => { if (this.$refs.taskStarter) this.$refs.taskStarter.startSelected() },
+      onTimeout: () => {
+        this.settingsWindowMode = ''
+        this._taskDraftSession = null
+        notice.warning(this.$t('settingsWindowTimeout'))
+      }
+    })
     // CEP：任务条默认就是合成列表（不依赖先勾选）。
     // 合成列表只在挂载时读一次，之后由顶栏「刷新」按钮手动同步（原每 60 s 轮询 +
     // 面板恢复可见即刷新已移除：每次刷新都要遍历整棵工程树并整表重建任务，是
@@ -667,6 +708,10 @@ export default {
       this.$root.eventBus.$off('open-task-setting', this.onOpenTaskSetting)
       this.$root.eventBus.$off('task-setting-started', this.onTaskSettingStarted)
       this.$root.eventBus.$off('toolbar-layout-changed', this.onToolbarLayoutChanged)
+    }
+    if (this._settingsHost) {
+      try { this._settingsHost.dispose() } catch (eHost) { /* ignore */ }
+      this._settingsHost = null
     }
     if (this._updateTimer) { clearTimeout(this._updateTimer); this._updateTimer = null }
     if (this._unsubTheme) this._unsubTheme()
@@ -834,8 +879,9 @@ export default {
       this.toolbarLayout = loadToolbarLayout()
     },
     toggleSettings () {
-      // CEP：展开 = 铺满屏的输出设置覆盖层（侧栏在小屏无意义）
+      // CEP 原生独立窗；mock 预览仍使用旧覆盖层。
       if (this.supportsCompImport) {
+        if (this.tryOpenSettingsWindow('task')) return
         this.settingsDialogOpen = !this.settingsDialogOpen
         return
       }
@@ -843,11 +889,11 @@ export default {
     },
     /**
      * projectList 等发出「打开任务输出设置」：
-     * CEP 走全屏覆盖层（小屏侧栏 display:none）；桌面展开右栏。
+     * 原生 CEP 独立窗；mock 预览旧覆盖层，桌面展开右栏。
      */
     onOpenTaskSetting () {
       if (this.supportsCompImport) {
-        this.settingsDialogOpen = true
+        if (!this.tryOpenSettingsWindow('task')) this.settingsDialogOpen = true
       } else {
         this.settingsOpen = true
       }
@@ -857,7 +903,76 @@ export default {
       this.settingsDialogOpen = false
     },
     openGlobalSetting () {
+      // CEP：全局设置面板优先独立窗（Modeless）；未注册 / 非原生宿主回退原面板内弹窗
+      if (this.supportsCompImport && this.tryOpenSettingsWindow('global')) return
       this.$root.eventBus.$emit('openGlobalSetting')
+    },
+    /** 一个 Modeless 原生设置窗，两种内容模式；有草稿时只聚焦现窗。 */
+    tryOpenSettingsWindow (mode) {
+      if (!this.supportsCompImport) return false
+      const host = this._settingsHost
+      if (!host || !host.supported) return false
+      const pending = host.current && host.current()
+      if (pending) {
+        if (pending.mode !== mode || (mode === 'task' && this._taskDraftSession &&
+            this.$store.getters.getterSelected.some((it, i) => it !== this._taskDraftSession.selected[i]))) {
+          notice.info(this.$t('settingsWindowAlreadyOpen'))
+        }
+        host.open()
+        return true
+      }
+      let context = { mode: mode }
+      if (mode === 'task') {
+        if (this.isLocked || !this.selectedCount) {
+          notice.info(this.$t('selectAtLeastOne'))
+          return true
+        }
+        this._taskDraftSession = createTaskDraftSession(this.$store, {
+          outputPresets: loadPresets(), [SEQ_DIR_PRESETS_KEY]: loadPresets(SEQ_DIR_PRESETS_KEY)
+        })
+        context.tasks = this._taskDraftSession.tasks
+        context.allInOne = this.settingAllInOne
+      }
+      this.settingsWindowMode = mode
+      if (!host.open(context)) {
+        this.settingsWindowMode = ''
+        this._taskDraftSession = null
+        notice.warning(this.$t('settingsWindowTimeout'))
+        return true
+      }
+      this.settingsDialogOpen = false
+      return true
+    },
+    /**
+     * 全局设置窗关闭：主题 / 语言 / 工具栏 / 默认格式以 storage 为准回读主面板；
+     * 保存时若改了默认帧率 / 循环，由主面板在最新任务状态上应用。
+     */
+    onGlobalSettingsWindowClosed (data) {
+      var payload = (data && typeof data === 'object') ? data : {}
+      try { ThemeManager.init() } catch (eTheme) { /* ignore */ }
+      this.theme = ThemeManager.get()
+      try {
+        var loc = syncLocaleFromStorage()
+        if (loc && this.$i18n && this.$i18n.locale !== loc) { this.$i18n.locale = loc }
+      } catch (eLoc) { /* ignore */ }
+      this.toolbarLayout = loadToolbarLayout()
+      this.settingAllInOne = this.readSettingAllInOne()
+      if (payload.saved) {
+        try { invalidateDefaultOutputFormats() } catch (eFmt) { /* ignore */ }
+        try {
+          if (this.$root && this.$root.eventBus) { this.$root.eventBus.$emit('default-formats-changed') }
+        } catch (eBus) { /* ignore */ }
+        var defaults = payload.itemDefaults
+        if (defaults && typeof defaults === 'object' &&
+            (typeof defaults.frameRate === 'number' || typeof defaults.loop !== 'undefined')) {
+          try {
+            this.$store.dispatch('editMultiOptions', {
+              frameRate: defaults.frameRate,
+              loop: defaults.loop
+            })
+          } catch (eApply) { /* ignore */ }
+        }
+      }
     },
     openLanding () {
       hostAdapter.openExternal(LANDING_URL)
@@ -1001,8 +1116,8 @@ export default {
       this.openSettingsWindow()
     },
     openSettingsWindow () {
-      // CEP：面板内全屏覆盖层（PAG 式全局设置）；不外开浏览器
-      this.settingsDialogOpen = true
+      // 原生 CEP 优先独立设置窗；浏览器预览保持原有覆盖层。
+      if (!this.tryOpenSettingsWindow('task')) this.settingsDialogOpen = true
     },
     onCompSelect (nodes) {
       // CEP：选中不自动展开侧栏（用户拖出）；桌面保留

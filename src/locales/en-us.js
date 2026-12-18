@@ -1,4 +1,8 @@
 module.exports = {
+    "saveTaskSettings": "Save settings",
+    "settingsWindowAlreadyOpen": "Close the current settings window before opening another.",
+    "settingsWindowTimeout": "Could not connect to the settings window. Close it and try again.",
+    "settingsDraftStale": "Tasks changed or are running. Nothing was saved; cancel and reopen settings.",
     "uploadTips": "Drop files here or click to open",
     "uploadRule": "Click to select a folder, Ctrl + click to select files, or paste / drop files in (PNG sequences, APNG, WEBP, GIF)",
     "uploadCompTips": "Drop or paste comps, or pick compositions",
@@ -30,7 +34,7 @@ module.exports = {
     "filenameSuffix":"Filename suffix",
     // setting / global setting top tabs
     "settingTabBasic": "Basic",
-    "settingTabOutput": "Path",
+    "settingTabOutput": "Output",
     "settingTabAnimation": "Animation",
     "settingTabCompression": "Compression",
     "globalTabGeneral": "General",
@@ -402,6 +406,10 @@ module.exports = {
     "installationCepLocation":"AE extension location",
     "installationCepAbsent":"No installed AE extension detected",
     "installationOpenPackage":"Open installer",
+    "installationOpenFolder":"Open installation folder",
+    "installationOpenDirFailed":"Unable to open the installation folder.",
+    "installationOpenDesktop":"Open desktop app",
+    "installationOpenDesktopFailed":"Unable to open the desktop app.",
     "installationOpenFailed":"Could not start the installer. Reinstall using the updated package and try again.",
     "aboutVersionTip":"Release notes",
     "aboutReleaseNotes":"Release notes",
