@@ -2101,6 +2101,61 @@
     return { sendProgress, whenReady };
   }
 
+  function setupHeroPromo(revealStage) {
+    const promo = document.getElementById("hero-promo");
+    const demo = document.getElementById("hero-demo");
+    const nav = document.getElementById("nav-promo");
+    const toggle = document.getElementById("hero-promo-toggle");
+    if (!promo || !demo || !nav || !toggle) return;
+    const video = promo.querySelector("video");
+    const error = promo.querySelector(".hero-promo-error");
+    const watch = toggle.querySelector('[data-i18n="promo.watch"]');
+    const back = toggle.querySelector('[data-i18n="promo.back"]');
+
+    function setVideoMode(open, autoplay = true) {
+      const wasOpen = !promo.hidden;
+      promo.hidden = !open;
+      demo.hidden = open;
+      nav.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-expanded", String(open));
+      watch.hidden = open;
+      back.hidden = !open;
+      if (!open) {
+        video.pause();
+        return;
+      }
+      revealStage();
+      if (!video.hasAttribute("src") || video.error) {
+        error.hidden = true;
+        video.src = video.dataset.src;
+      }
+      // Ask to play only on entry; a second nav click just brings the player into view.
+      if (!wasOpen && autoplay) video.play().catch(function () {});
+    }
+
+    nav.addEventListener("click", function () {
+      setVideoMode(true);
+      video.focus({ preventScroll: true });
+    });
+    toggle.addEventListener("click", function () {
+      if (!promo.hidden && window.location.hash === "#promo") {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+      setVideoMode(promo.hidden);
+    });
+    function openLinkedPromo() {
+      if (window.location.hash === "#promo") setVideoMode(true, false);
+    }
+    window.addEventListener("hashchange", openLinkedPromo);
+    video.addEventListener("error", function () { error.hidden = false; });
+    video.addEventListener("loadeddata", function () { error.hidden = true; });
+    window.addEventListener("pagehide", function () { video.pause(); });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) video.pause();
+    });
+    return openLinkedPromo;
+  }
+
   function setupHeroPresentation(updateDemo) {
     const stage = document.getElementById("hero-stage");
     const hero = stage.closest(".hero");
@@ -2153,11 +2208,15 @@
       }
     }
 
+    function revealRunway(height) {
+      return Math.round(Math.min(560, Math.max(320, height * 0.55)));
+    }
+
     function render() {
       pending = false;
       const headerHeight = header ? header.offsetHeight : 0;
       const height = window.innerHeight - headerHeight;
-      const runway = Math.round(Math.min(560, Math.max(320, height * 0.55)));
+      const runway = revealRunway(height);
       const demoStart = runway * 0.28;
       const demoDistance = Math.round(Math.max(600, height * 0.68));
       const hold = 260;
@@ -2213,6 +2272,14 @@
     const layout = new ResizeObserver(schedule);
     layout.observe(copy);
     layout.observe(stage);
+
+    return function revealStage() {
+      const headerHeight = header ? header.offsetHeight : 0;
+      const runway = motion.matches ? 0 : revealRunway(window.innerHeight - headerHeight);
+      const heroTop = window.scrollY + hero.getBoundingClientRect().top - headerHeight;
+      window.scrollTo({ top: Math.max(0, Math.ceil(heroTop + runway)), behavior: "instant" });
+      render();
+    };
   }
 
   var triggerHeroScramble = function () {};
@@ -2304,13 +2371,14 @@
   }
 
   var heroDemo = setupHeroDemo();
-  setupHeroPresentation(heroDemo.sendProgress);
+  const openLinkedPromo = setupHeroPromo(setupHeroPresentation(heroDemo.sendProgress));
   setupAePanelFrame();
   setupScroll();
   setupCurrentDevice();
   setupSplash(heroDemo.whenReady, function () {
     playHeroEntrance();
     triggerHeroScramble();
+    if (openLinkedPromo) openLinkedPromo();
   });
 
   // 语言切换后重挂「当前设备」徽标（它是 JS 生成的，不走 data-i18n）

@@ -23,7 +23,9 @@
 
 <p><a href="https://github.com/yancongya/iSparta-next/releases"><b>下载安装包 →</b></a> · <a href="https://yancongya.github.io/iSparta-next/">产品官网</a> · <a href="README.en.md">English</a></p>
 
-<img src="docs/screenshots/desktop-workspace-hd.webp" alt="iSparta-next 工作台" width="720" style="border-radius:12px;">
+<a href="https://yancongya.github.io/iSparta-next/#promo"><img src="landing/assets/isparta-promo-poster.webp" alt="iSparta-next 宣传片：桌面与 After Effects 批量输出" width="720"></a>
+
+<p><a href="https://yancongya.github.io/iSparta-next/#promo"><b>▶ 观看宣传片（57 秒）</b></a> · <a href="landing/assets/isparta-promo-credits.txt">音频来源</a></p>
 
 </div>
 

@@ -30,7 +30,7 @@
   <link rel="apple-touch-icon" href="assets/icon.png" />
   <link rel="preload" as="image" href="assets/isparta-next-media-state-cycle-loop.svg" fetchpriority="high" />
   <link rel="prefetch" as="document" href="demo/index.html" />
-  <link rel="stylesheet" href="styles.css?v=20261126-splash-perf" />
+  <link rel="stylesheet" href="styles.css?v=20261221-promo" />
 
   <!-- Structured data -->
   <script type="application/ld+json">
@@ -91,7 +91,7 @@
   <div class="scroll-rail" id="scroll-rail" aria-hidden="true"></div>
 
   <header class="top">
-    <a class="brand" href="./">
+    <a class="brand" href="./" aria-label="iSparta-next">
       <span class="brand-mark" aria-hidden="true">
         <img class="brand-mark__anim" src="assets/isparta-next-media-state-cycle-loop.svg" alt="" width="28" height="28" decoding="async" />
         <img class="brand-mark__static" src="assets/icon-brand.svg" alt="" width="28" height="28" decoding="async" />
@@ -146,6 +146,16 @@
           <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
           <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 019.5 4 7 7 0 1019 15.5 8.5 8.5 0 0020 14.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
           <svg class="icon-auto" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>
+        </button>
+
+        <a class="nav-icon nav-dev-mobile" href="dev/" data-i18n-aria="nav.dev" data-i18n-title="nav.dev" aria-label="开发" title="开发">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+
+        <button type="button" class="nav-icon nav-promo" id="nav-promo" aria-controls="hero-promo" aria-expanded="false" data-i18n-aria="promo.watch" data-i18n-title="promo.watch" aria-label="观看宣传片" title="观看宣传片">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="m10 8.5 5 3.5-5 3.5z" fill="currentColor"/></svg>
         </button>
 
         <a class="nav-gh" href="https://github.com/yancongya/iSparta-next" target="_blank" rel="noopener" data-i18n-aria="nav.github" title="GitHub">
@@ -243,14 +253,21 @@
       </ul>
 
       <div class="hero-actions">
-        <!-- CTA 文案：默认只显示基准名，hover 把后缀 -next **补全**出来。
-             基准与后缀都在文档流里（后缀紧跟基准），slot 由 JS 定宽 + overflow:hidden
-             裁住后缀；hover 时宽度长到全名，后缀随之逐字露出 —— 是「补全」不是「切换」。
-             之前两段绝对定位叠放做交叉淡入，那是整句换掉，观感不对。 -->
-        <a class="btn btn-primary hero-cta" href="https://github.com/yancongya/iSparta-next/releases/latest/download/isparta-next-win-x64.exe" target="_blank" rel="noopener">
-          <span class="hero-cta__slot"><span class="hero-cta__base" data-i18n="hero.ctaShort">立即下载 iSparta</span><span class="hero-cta__sfx" data-i18n="hero.ctaSfx">-next</span></span>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v9M4.5 8.5 8 12l3.5-3.5M3 14h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
+        <div class="hero-action-row">
+          <!-- CTA 文案：默认只显示基准名，hover 把后缀 -next **补全**出来。
+               基准与后缀都在文档流里（后缀紧跟基准），slot 由 JS 定宽 + overflow:hidden
+               裁住后缀；hover 时宽度长到全名，后缀随之逐字露出 —— 是「补全」不是「切换」。
+               之前两段绝对定位叠放做交叉淡入，那是整句换掉，观感不对。 -->
+          <a class="btn btn-primary hero-cta" href="https://github.com/yancongya/iSparta-next/releases/latest/download/isparta-next-win-x64.exe" target="_blank" rel="noopener">
+            <span class="hero-cta__slot"><span class="hero-cta__base" data-i18n="hero.ctaShort">立即下载 iSparta</span><span class="hero-cta__sfx" data-i18n="hero.ctaSfx">-next</span></span>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v9M4.5 8.5 8 12l3.5-3.5M3 14h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <button type="button" class="btn btn-ghost hero-promo-toggle" id="hero-promo-toggle" aria-controls="hero-promo" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="m10 8.5 5 3.5-5 3.5z" fill="currentColor"/></svg>
+            <span data-i18n="promo.watch">观看宣传片</span>
+            <span data-i18n="promo.back" hidden>返回演示</span>
+          </button>
+        </div>
         <span class="hero-download-count mono" id="hero-download-count" hidden aria-live="polite"></span>
       </div>
     </div>
@@ -265,6 +282,11 @@
         <!-- 渐隐遮罩：只盖住底部一段，让截图「沉」进背景而不是硬边收口。
              两端色都取自当前主题的 paper，暗色下改用深色，亮色下用纸色。 -->
         <span class="hero-shot__fade" aria-hidden="true"></span>
+        <div class="hero-promo" id="hero-promo" hidden>
+          <!-- Replace data-src with a direct HTTPS media URL to move the film off GitHub Pages. -->
+          <video controls playsinline tabindex="0" preload="none" data-src="assets/isparta-promo.mp4" poster="assets/isparta-promo-poster.webp" data-i18n-aria="promo.title" aria-label="iSparta-next 宣传片"></video>
+          <p class="hero-promo-error" role="status" data-i18n="promo.error" hidden>宣传片暂时无法播放。可切回演示，或稍后重试。</p>
+        </div>
       </div>
     </figure>
     </div>
@@ -1232,7 +1254,7 @@
        本地副本 72KB + 43KB，GreenSock 标准许可允许自托管部署，许可头保留在文件内 -->
   <script src="assets/vendor/gsap.min.js"></script>
   <script src="assets/vendor/ScrollTrigger.min.js"></script>
-  <script src="i18n.js?v=20261208-dev-i18n"></script>
-  <script src="main.js?v=20261208-changelog-en"></script>
+  <script src="i18n.js?v=20261221-promo"></script>
+  <script src="main.js?v=20261221-promo"></script>
 </body>
 </html>

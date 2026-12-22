@@ -779,6 +779,10 @@ html[data-theme="dark"] .nav-cta {
   padding: 0;
 }
 
+.nav-dev-mobile {
+  display: none;
+}
+
 .nav-icon:hover {
   border-color: var(--accent);
   color: var(--accent);
@@ -943,6 +947,31 @@ html[data-theme="dark"] .hero::before {
   align-items: center;
   gap: 14px;
   margin-bottom: 0;
+}
+
+.hero-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.nav-promo {
+  flex: 0 0 auto;
+}
+
+.nav-promo[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media (max-width: 520px) {
+  .hero-actions .hero-action-row .hero-cta,
+  .hero-action-row .hero-promo-toggle {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
 }
 
 /* 首屏主 CTA：黑底白字大胶囊（参考站观感），不再是主题橙 */
@@ -1139,6 +1168,31 @@ html[data-theme="dark"] .hero-shot {
      占位图已换成与 iframe 同宽高比，淡入过程中不会露出左右空白。 */
   transition: opacity .38s ease;
   background: var(--card);
+}
+
+.hero-promo {
+  position: absolute;
+  inset: 0;
+  background: #101010;
+}
+
+.hero-promo video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.hero-promo-error {
+  position: absolute;
+  inset: 12px 12px auto;
+  margin: 0;
+  padding: 10px 12px;
+  color: #fff;
+  background: #272727;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
 }
 
 .hero-demo--ready {
@@ -2481,6 +2535,16 @@ html[data-theme="dark"] .dl-badge {
   .nav-side {
     grid-column: 2;
   }
+
+  .nav-dev-mobile {
+    display: inline-grid;
+    flex: 0 0 auto;
+  }
+}
+
+/* Prioritize the preview and download when the nav no longer fits GitHub. */
+@media (max-width: 600px) {
+  .nav-gh { display: none; }
 }
 
 @media (max-width: 520px) {
@@ -2494,10 +2558,8 @@ html[data-theme="dark"] .dl-badge {
     padding: 12px 16px;
     gap: 10px;
   }
-  /* 窄屏收起 GitHub 链接，为语言、主题和下载留出空间。 */
-  .nav-gh {
-    display: none;
-  }
+  .nav-side { gap: 6px; }
+
   .brand-text {
     font-size: 13px;
   }
@@ -2531,6 +2593,19 @@ html[data-theme="dark"] .dl-badge {
   .foot {
     padding: 48px 16px 0;
   }
+}
+
+/* Keep the mobile nav actions on one row in both languages. */
+@media (max-width: 460px) {
+  .top { padding-inline: 12px; gap: 8px; }
+  .top .brand { gap: 6px; }
+  .top .brand-text { font-size: 12px; }
+  .nav-cta { min-height: 34px; padding-inline: 11px; justify-content: center; }
+  .nav-cta svg { display: none; }
+}
+
+@media (max-width: 399px) {
+  .top .brand-text { display: none; }
 }
 
 .name-grid {
@@ -4984,7 +5059,8 @@ html[data-theme="dark"] .cmp-tab.is-on { color: #0c0f0e; }
   .ae-card:nth-child(2) { border-top-color: var(--line); }
   .ae-card p { font-size: 13px; }
 }
-/* 左：CEP 面板实机 —— iframe 载入 landing/demo-cep 构建产物。
+
+/* 左：CEP 面板实机 —— iframe 载入 landing/demo-cep 构建产物。
    与 hero 的桌面 demo 同一思路：真实 Vue 应用 + ?mock=1 示例数据。
    之前这里是手写 HTML/CSS 复刻（约 2.4 万字符的面板样式），UI 一改就漂移，已整体删除；
    面板内部的配色/间距全部由 src/ui-next/styles/tokens.css 自己负责。 */

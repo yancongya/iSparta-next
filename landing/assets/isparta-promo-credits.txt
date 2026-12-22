@@ -1,0 +1,83 @@
+# iSparta-next V35 音频来源
+
+配乐为 Arulo 的 [Cat Walk](https://assets.mixkit.co/music/371/371.mp3)，使用 Shotcraft 随附的 Mixkit 录音。库内登记为 Mixkit Stock Music Free License。成片经过截取、音量自动化和混音。发行时请保留来源记录。
+
+以下为项目原始素材记录，10 条录音均标记为 CC0。成片音效根据动作剪辑，做了调速、滤波、声像与分层混合。部分提示音包含合成音。
+
+# Freesound audio credits
+
+Generated from audio-manifest.json; preserve with the video.
+
+CC BY entries require attribution in the published video's credits/description.
+
+Downloaded files are lossy MP3 previews, not uploader originals.
+
+~~~text
+fs-687108.mp3 — Mouse 2 Button Long Click by aphom000
+https://freesound.org/people/aphom000/sounds/687108/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~
+
+~~~text
+fs-704935.mp3 — Wooden Tap by AidanSounds
+https://freesound.org/people/AidanSounds/sounds/704935/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~
+
+~~~text
+fs-813182.mp3 — Tiny Dink by ldsqui
+https://freesound.org/people/ldsqui/sounds/813182/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~
+
+~~~text
+fs-423799.mp3 — Little Whoosh 2 by ch_ase
+https://freesound.org/people/ch_ase/sounds/423799/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~
+
+~~~text
+fs-449996.mp3 — whoosh_short_mid.wav by DJT4NN3R
+https://freesound.org/people/DJT4NN3R/sounds/449996/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~
+
+~~~text
+fs-253956.mp3 — Bubble Pop by Mafon2
+https://freesound.org/people/Mafon2/sounds/253956/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~
+
+~~~text
+fs-683685.mp3 — Keyboard typing.m4a by sydneyfrencho
+https://freesound.org/people/sydneyfrencho/sounds/683685/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~
+
+~~~text
+fs-544046.mp3 — Paper_Hitting_Ground4.wav by Firecat_the_potato_YT
+https://freesound.org/people/Firecat_the_potato_YT/sounds/544046/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~
+
+~~~text
+fs-745014.mp3 — Glass Ping by tix99
+https://freesound.org/people/tix99/sounds/745014/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~
+
+~~~text
+fs-534104.mp3 — mouse-click-double-00.flac by pbimal
+https://freesound.org/people/pbimal/sounds/534104/
+CC0-1.0: http://creativecommons.org/publicdomain/zero/1.0/
+
+~~~

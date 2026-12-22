@@ -50,5 +50,27 @@ ok('收到 ready 消息后才加就绪类', /classList\.add\("hero-demo--ready"\
 // 4) 宽屏下舞台宽度覆盖，但设计尺寸仍来自同一对变量
 ok('宽屏舞台宽度覆盖', /@media\s*\(min-width:\s*1050px\)[\s\S]*?\.hero-stage\s*\{[^}]*width:\s*min\(1280px/.test(css))
 
+const promoVideo = (html.match(/<video controls playsinline[^>]*>/) || [''])[0]
+const promoSource = (promoVideo.match(/\sdata-src="([^"]+)"/) || [])[1]
+ok('promo uses the same stage, with no initial media request',
+  /<div class="hero-promo" id="hero-promo" hidden>/.test(html) &&
+  !!promoSource && /\spreload="none"/.test(promoVideo) && !/\ssrc=/.test(promoVideo))
+ok('promo has a deployable media source', !!promoSource &&
+  (/^https:\/\//.test(promoSource) || fs.existsSync(path.join(ROOT, 'landing', promoSource))))
+ok('both promo buttons use the same player',
+  (html.match(/aria-controls="hero-promo"/g) || []).length === 2 &&
+  /setupHeroPromo\(setupHeroPresentation\(heroDemo\.sendProgress\)\)/.test(main))
+
+const promoPoster = (promoVideo.match(/\sposter="([^"]+)"/) || [])[1]
+ok('both READMEs use the same poster and promo deep link',
+  !!promoPoster && fs.existsSync(path.join(ROOT, 'landing', promoPoster)) &&
+  ['README.md', 'README.en.md'].every(file => {
+    const readme = fs.readFileSync(path.join(ROOT, file), 'utf8')
+    return readme.includes('src="landing/' + promoPoster + '"') &&
+      readme.includes('href="https://yancongya.github.io/iSparta-next/#promo"')
+  }) &&
+  main.includes('window.location.hash === "#promo"') &&
+  main.includes('setVideoMode(true, false)'))
+
 console.log('\nlanding-hero L1: ' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed ? 1 : 0)

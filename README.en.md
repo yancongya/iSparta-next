@@ -23,7 +23,9 @@
 
 <p><a href="https://github.com/yancongya/iSparta-next/releases"><b>Download installers →</b></a> · <a href="https://yancongya.github.io/iSparta-next/">Product page</a> · <a href="README.md">中文</a></p>
 
-<img src="docs/screenshots/desktop-workspace-hd.webp" alt="iSparta-next workspace" width="720" style="border-radius:12px;">
+<a href="https://yancongya.github.io/iSparta-next/#promo"><img src="landing/assets/isparta-promo-poster.webp" alt="iSparta-next trailer: batch export on desktop and in After Effects" width="720"></a>
+
+<p><a href="https://yancongya.github.io/iSparta-next/#promo"><b>▶ Watch the trailer (57 seconds)</b></a> · <a href="landing/assets/isparta-promo-credits.txt">Audio credits</a></p>
 
 </div>
 
