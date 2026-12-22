@@ -23,13 +23,21 @@
 
 <p><a href="https://github.com/yancongya/iSparta-next/releases"><b>下载安装包 →</b></a> · <a href="https://yancongya.github.io/iSparta-next/">产品官网</a> · <a href="README.en.md">English</a></p>
 
-<a href="https://yancongya.github.io/iSparta-next/#promo"><img src="landing/assets/isparta-promo-poster.webp" alt="iSparta-next 宣传片：桌面与 After Effects 批量输出" width="720"></a>
-
-<p><a href="https://yancongya.github.io/iSparta-next/#promo"><b>▶ 观看宣传片（57 秒）</b></a> · <a href="landing/assets/isparta-promo-credits.txt">音频来源</a></p>
+<img src="docs/screenshots/desktop-workspace-hd.webp" alt="iSparta-next 工作台" width="720" style="border-radius:12px;">
 
 </div>
 
 **iSparta-next** 是在停更多年的经典 [iSparta](https://github.com/iSparta/iSparta) 基础上重构的桌面动图转换工具，支持 **APNG / Animated WebP / GIF / PNG 序列** 之间的互转与压缩，并可在 After Effects 面板中直接调用。
+
+### 产品宣传片
+
+<div align="center">
+
+<a href="https://yancongya.github.io/iSparta-next/#promo"><img src="landing/assets/isparta-promo-poster.webp" alt="iSparta-next 宣传片：桌面与 After Effects 批量输出" width="480"></a>
+
+<p><a href="https://yancongya.github.io/iSparta-next/#promo"><b>▶ 观看宣传片（57 秒）</b></a> · <a href="landing/assets/isparta-promo-credits.txt">音频来源</a></p>
+
+</div>
 
 ### 更新检查与自动更新
 

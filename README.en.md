@@ -23,15 +23,23 @@
 
 <p><a href="https://github.com/yancongya/iSparta-next/releases"><b>Download installers →</b></a> · <a href="https://yancongya.github.io/iSparta-next/">Product page</a> · <a href="README.md">中文</a></p>
 
-<a href="https://yancongya.github.io/iSparta-next/#promo"><img src="landing/assets/isparta-promo-poster.webp" alt="iSparta-next trailer: batch export on desktop and in After Effects" width="720"></a>
-
-<p><a href="https://yancongya.github.io/iSparta-next/#promo"><b>▶ Watch the trailer (57 seconds)</b></a> · <a href="landing/assets/isparta-promo-credits.txt">Audio credits</a></p>
+<img src="docs/screenshots/desktop-workspace-hd.webp" alt="iSparta-next workspace" width="720" style="border-radius:12px;">
 
 </div>
 
 **iSparta-next** is a desktop animated-image converter rebuilt from the classic [iSparta](https://github.com/iSparta/iSparta). It converts and compresses **APNG / Animated WebP / GIF / PNG sequences**, and can be called directly from an After Effects panel.
 
 > **Docs:** [Changelog & updater](docs/CHANGELOG.md) · [Release process](docs/RELEASE.md) · [Docs map](#docs-map) · [SEO checklist](docs/SEO_SUBMIT.md)
+
+### Product trailer
+
+<div align="center">
+
+<a href="https://yancongya.github.io/iSparta-next/#promo"><img src="landing/assets/isparta-promo-poster.webp" alt="iSparta-next trailer: batch export on desktop and in After Effects" width="480"></a>
+
+<p><a href="https://yancongya.github.io/iSparta-next/#promo"><b>▶ Watch the trailer (57 seconds)</b></a> · <a href="landing/assets/isparta-promo-credits.txt">Audio credits</a></p>
+
+</div>
 
 ### Updates & auto-update
 
