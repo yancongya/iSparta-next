@@ -29,15 +29,7 @@
 
 **iSparta-next** 是在停更多年的经典 [iSparta](https://github.com/iSparta/iSparta) 基础上重构的桌面动图转换工具，支持 **APNG / Animated WebP / GIF / PNG 序列** 之间的互转与压缩，并可在 After Effects 面板中直接调用。
 
-### 产品宣传片
-
-<div align="center">
-
-<a href="https://yancongya.github.io/iSparta-next/#promo"><img src="landing/assets/isparta-promo-poster.webp" alt="iSparta-next 宣传片：桌面与 After Effects 批量输出" width="480"></a>
-
-<p><a href="https://yancongya.github.io/iSparta-next/#promo"><b>▶ 观看宣传片（57 秒）</b></a> · <a href="landing/assets/isparta-promo-credits.txt">音频来源</a></p>
-
-</div>
+https://github.com/user-attachments/assets/61631c82-1382-4d58-b582-6d42d3d86191
 
 ### 更新检查与自动更新
 

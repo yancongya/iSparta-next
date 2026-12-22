@@ -62,15 +62,19 @@ ok('both promo buttons use the same player',
   /setupHeroPromo\(setupHeroPresentation\(heroDemo\.sendProgress\)\)/.test(main))
 
 const promoPoster = (promoVideo.match(/\sposter="([^"]+)"/) || [])[1]
-ok('both READMEs use the same poster and promo deep link',
+ok('landing keeps its promo poster and deep link',
   !!promoPoster && fs.existsSync(path.join(ROOT, 'landing', promoPoster)) &&
-  ['README.md', 'README.en.md'].every(file => {
-    const readme = fs.readFileSync(path.join(ROOT, file), 'utf8')
-    return readme.includes('src="landing/' + promoPoster + '"') &&
-      readme.includes('href="https://yancongya.github.io/iSparta-next/#promo"')
-  }) &&
   main.includes('window.location.hash === "#promo"') &&
   main.includes('setVideoMode(true, false)'))
+
+const readmes = ['README.md', 'README.en.md'].map(file => fs.readFileSync(path.join(ROOT, file), 'utf8'))
+const videoAssets = readmes.map(readme => (readme.match(/^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]{36}\r?$/m) || [''])[0].trim())
+ok('both READMEs keep their screenshot and play the same native video',
+  videoAssets[0] && videoAssets[0] === videoAssets[1] &&
+  readmes.every((readme, i) =>
+    readme.includes('src="docs/screenshots/desktop-workspace-hd.webp"') &&
+    readme.indexOf('desktop-workspace-hd.webp') < readme.indexOf(videoAssets[i]) &&
+    !readme.includes('src="landing/assets/isparta-promo-poster.webp"')))
 
 console.log('\nlanding-hero L1: ' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed ? 1 : 0)

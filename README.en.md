@@ -31,15 +31,7 @@
 
 > **Docs:** [Changelog & updater](docs/CHANGELOG.md) · [Release process](docs/RELEASE.md) · [Docs map](#docs-map) · [SEO checklist](docs/SEO_SUBMIT.md)
 
-### Product trailer
-
-<div align="center">
-
-<a href="https://yancongya.github.io/iSparta-next/#promo"><img src="landing/assets/isparta-promo-poster.webp" alt="iSparta-next trailer: batch export on desktop and in After Effects" width="480"></a>
-
-<p><a href="https://yancongya.github.io/iSparta-next/#promo"><b>▶ Watch the trailer (57 seconds)</b></a> · <a href="landing/assets/isparta-promo-credits.txt">Audio credits</a></p>
-
-</div>
+https://github.com/user-attachments/assets/61631c82-1382-4d58-b582-6d42d3d86191
 
 ### Updates & auto-update
 
