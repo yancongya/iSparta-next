@@ -5,8 +5,10 @@
 @import "../../ui-next/styles/bp";
 
 .mod-list {
-  // 撑满滚动区，条目下方的空白才落在本容器上（供取消全选判定）
+  // 填满滚动视口：短列表下方的空白也落在本容器上，保证单击取消选择、双击全选与框选事件可达。
+  height: 100%;
   min-height: 100%;
+  box-sizing: border-box;
   position: relative;
   // 框选时避免选中列表里的文字/缩略图
   user-select: none;
@@ -638,11 +640,6 @@
 // 严格 CEP 注入，不作用于桌面收窄
 @media (max-width: $bp-wide) {
   html.is-cep .mod-list {
-    // 合成树根节点显式 height:100%，任务列表原先只有 min-height:100%。
-    // 因此短列表下的空白实际命中外层 .ib-main__list，空白点击/双击和框选
-    // 事件不会冒泡到 .mod-list；CEP 任务视图也必须占满同一可视区域。
-    height: 100%;
-    box-sizing: border-box;
     .meta { gap: var(--is-s-2); }
     .status { min-width: 0; }
     .progress { width: 64px; }
